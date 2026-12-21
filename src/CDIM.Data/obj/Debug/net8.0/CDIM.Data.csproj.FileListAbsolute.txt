@@ -1,0 +1,15 @@
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\bin\Debug\net8.0\CDIM.Data.deps.json
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\bin\Debug\net8.0\CDIM.Data.dll
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\bin\Debug\net8.0\CDIM.Data.pdb
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\bin\Debug\net8.0\CDIM.Core.dll
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\bin\Debug\net8.0\CDIM.Core.pdb
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\CDIM.Data.csproj.AssemblyReference.cache
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\CDIM.Data.GeneratedMSBuildEditorConfig.editorconfig
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\CDIM.Data.AssemblyInfoInputs.cache
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\CDIM.Data.AssemblyInfo.cs
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\CDIM.Data.csproj.CoreCompileInputs.cache
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\CDIM.Data.csproj.Up2Date
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\CDIM.Data.dll
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\refint\CDIM.Data.dll
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\CDIM.Data.pdb
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\ref\CDIM.Data.dll

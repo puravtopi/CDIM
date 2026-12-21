@@ -1,0 +1,429 @@
+@model CDIM.Web.Models.ViewModels.OutputColumnsIndexViewModel
+
+@{
+    Layout = null; // partial when AJAX-embedded; layout comes from PackageConfig
+}
+
+<style>
+    /* ── Header ──────────────────────────────────────── */
+    .oc-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 0 16px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 0;
+    }
+
+    .oc-header-left {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .oc-header-left h3 {
+        font-size: 15px;
+        font-weight: 700;
+        margin: 0;
+        color: var(--text);
+    }
+
+    .oc-header-left p {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin: 0;
+    }
+
+    /* ── Panels ───────────────────────────────────────── */
+    .oc-panel {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    /* ── Add / Edit form section ──────────────────────── */
+    .oc-form-section {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--panel);
+    }
+
+    .oc-form-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg);
+    }
+
+    .oc-form-header-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .oc-form-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px; height: 24px;
+        border-radius: 6px;
+        background: var(--primary, #2563eb);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .oc-form-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--text);
+    }
+
+    .oc-form-new-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 12px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--bg);
+        color: var(--primary, #2563eb);
+        border: 1px solid var(--primary, #2563eb);
+        cursor: pointer;
+    }
+
+        .oc-form-new-btn:hover {
+            background: var(--primary, #2563eb);
+            color: #fff;
+        }
+
+    /* flash message */
+    .oc-save-flash {
+        display: none;
+        padding: 8px 14px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 10px;
+    }
+    .oc-save-flash.ok  { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+    .oc-save-flash.err { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+</style>
+
+<div id="oc-flash" class="oc-save-flash"></div>
+
+<div class="panel" style="margin-bottom:22px">
+    <div class="pe-card-head">
+        <div class="pe-sftp-head">
+            <div>
+                <h3>Output Columns &amp; Mapping  (@Model.Columns.Count)</h3>
+                <p>@Model.ClientName — @Model.PackageName</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+                <button class="btn btn-primary btn-add-new" onclick="openNewOcColumn()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    Add Column
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="oc-list-wrap" class="table-wrap">
+        @await Html.PartialAsync("_ColumnsList", Model)
+    </div>
+</div>
+
+@* ── Add / Edit Column panel (hidden by default) ── *@
+<div class="oc-form-section" id="oc-edit-panel" style="margin-top:16px;display:none">
+    <div class="oc-form-header">
+        <div class="oc-form-header-left">
+            <span class="oc-form-icon" id="oc-form-icon">+</span>
+            <span class="oc-form-title" id="oc-form-title">Add Column</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+            <button type="button" class="oc-form-new-btn" id="oc-form-new-btn"
+                    onclick="resetOcForm()" style="display:none">
+                + New Column
+            </button>
+            <button type="button" class="vr-close-btn" onclick="closeOcPanel()">✕</button>
+        </div>
+    </div>
+
+    <div id="oc-edit-body">
+        @* loaded via AJAX from /OutputMapping/EditColumn *@
+    </div>
+</div>
+
+@* ── Mapping editor (branches / conditions / steps) — loaded via AJAX from /OutputMapping/Mapping ── *@
+<div id="oc-map-wrap" style="margin-top:16px;display:none"></div>
+
+<script>
+(function () {
+    var clientPackageId = @Model.ClientPackageId;
+
+    /* ── flash ── */
+    function ocFlash(msg, ok) {
+        var el = document.getElementById('oc-flash');
+        if (!el) return;
+        el.textContent   = msg;
+        el.className     = 'oc-save-flash ' + (ok ? 'ok' : 'err');
+        el.style.display = 'block';
+        setTimeout(function () { el.style.display = 'none'; }, 3000);
+    }
+    window.ocFlash = ocFlash;
+
+    /* ── show / hide panel ── */
+    window.closeOcPanel = function () {
+        document.getElementById('oc-edit-panel').style.display = 'none';
+    };
+
+    /* ── open Mapping — load _MappingEditor partial, then mount the editor script ── */
+    function loadOcMapScript(cb) {
+        if (window.OcMap) { cb(); return; }
+        var s = document.createElement('script');
+        s.src = '@Url.Content("~/js/output-mapping.js")?v=@DateTime.UtcNow.Ticks';
+        s.onload = cb;
+        s.onerror = function () { ocFlash('Could not load the mapping editor.', false); };
+        document.body.appendChild(s);
+    }
+
+    window.openOcMapping = function (colId) {
+        var wrap = document.getElementById('oc-map-wrap');
+        document.getElementById('oc-edit-panel').style.display = 'none';
+        wrap.style.display = '';
+        wrap.innerHTML = '<div class="mp-loading">Loading mapping…</div>';
+        wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        fetch('/OutputMapping/Mapping?outputColumnId=' + colId, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.text();
+        })
+        .then(function (html) {
+            wrap.innerHTML = html;
+            loadOcMapScript(function () {
+                var panel = document.getElementById('oc-map-panel');
+                if (panel) window.OcMap.mount(panel);
+            });
+        })
+        .catch(function (err) {
+            wrap.innerHTML = '';
+            wrap.style.display = 'none';
+            ocFlash('Failed to load mapping: ' + err.message, false);
+        });
+    };
+
+    function showOcPanel() {
+        var panel = document.getElementById('oc-edit-panel');
+        var mapWrap = document.getElementById('oc-map-wrap');
+        if (mapWrap) mapWrap.style.display = 'none';
+        panel.style.display = '';
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    /* ── open Edit — load _EditColumn partial via AJAX ── */
+    window.openEditColumn = function (colId) {
+        document.getElementById('oc-form-title').textContent   = 'Edit Column';
+        document.getElementById('oc-form-icon').textContent    = '✏';
+        document.getElementById('oc-form-new-btn').style.display = '';
+        showOcPanel();
+
+        fetch('/OutputMapping/EditColumn?outputColumnId=' + colId + '&clientPackageId=' + clientPackageId, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function (r) { return r.text(); })
+        .then(function (html) {
+            var body = document.getElementById('oc-edit-body');
+            if (!body) return;
+            body.innerHTML = html;
+            body.querySelectorAll('script').forEach(function (s) {
+                var ns = document.createElement('script');
+                ns.textContent = s.textContent;
+                document.body.appendChild(ns);
+            });
+        })
+        .catch(function (err) { ocFlash('Failed to load edit form: ' + err.message, false); });
+    };
+
+    /* ── open Add (new blank form) ── */
+    window.openNewOcColumn = function () {
+        window.resetOcForm();
+    };
+
+    /* ── reset to blank Add mode ── */
+    window.resetOcForm = function () {
+        document.getElementById('oc-form-title').textContent   = 'Add Column';
+        document.getElementById('oc-form-icon').textContent    = '+';
+        document.getElementById('oc-form-new-btn').style.display = 'none';
+
+        fetch('/OutputMapping/EditColumn?outputColumnId=0&clientPackageId=' + clientPackageId, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function (r) { return r.text(); })
+        .then(function (html) {
+            var body = document.getElementById('oc-edit-body');
+            if (!body) return;
+            body.innerHTML = html;
+            body.querySelectorAll('script').forEach(function (s) {
+                var ns = document.createElement('script');
+                ns.textContent = s.textContent;
+                document.body.appendChild(ns);
+            });
+            showOcPanel();
+            var nameEl = document.getElementById('oc-fld-name');
+            if (nameEl) nameEl.focus();
+        })
+        .catch(function (err) { ocFlash('Failed to load form: ' + err.message, false); });
+    };
+
+    /* ── save via AJAX ── */
+    // Reload the grid so Checks / Conversion Steps show what is now in the database
+    window.refreshOcList = function () {
+        return fetch('/OutputMapping/Index?clientPackageId=' + clientPackageId, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function (r) { return r.text(); })
+        .then(function (html) {
+            var doc = new DOMParser().parseFromString(html, 'text/html');
+            var newWrap = doc.getElementById('oc-list-wrap');
+            var wrap = document.getElementById('oc-list-wrap');
+            if (newWrap && wrap) { wrap.innerHTML = newWrap.innerHTML; }
+        })
+        .catch(function () { });
+    };
+
+    window.saveOcColumn = function () {
+        var name = (document.getElementById('oc-fld-name')?.value || '').trim();
+        if (!name) { document.getElementById('oc-fld-name')?.focus(); return; }
+
+        var saveBtn = document.getElementById('oc-save-btn');
+        if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving…'; }
+
+        var token = (document.querySelector('[name=__RequestVerificationToken]') || {}).value || '';
+        var fd = new FormData();
+        fd.append('OutputColumnId',   document.getElementById('oc-fld-id')?.value  || '0');
+        fd.append('ClientPackageId',  clientPackageId);
+        fd.append('OutputColumnName', name);
+        fd.append('ColumnType',       document.getElementById('oc-fld-type')?.value || 'Text');
+        fd.append('SourceField',      (document.getElementById('oc-fld-src')?.value || '').trim());
+        fd.append('SortOrder',        document.getElementById('oc-fld-sort')?.value  || '0');
+        fd.append('__RequestVerificationToken', token);
+
+        fetch('/OutputMapping/Save', { method: 'POST', body: fd, redirect: 'manual' })
+        .then(function () {
+            return fetch('/OutputMapping/Index?clientPackageId=' + clientPackageId, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+        })
+        .then(function (r) { return r.text(); })
+        .then(function (html) {
+            var parser  = new DOMParser();
+            var doc     = parser.parseFromString(html, 'text/html');
+            var newWrap = doc.getElementById('oc-list-wrap');
+            if (newWrap) {
+                document.getElementById('oc-list-wrap').innerHTML = newWrap.innerHTML;
+            }
+            ocFlash((document.getElementById('oc-fld-id')?.value || '0') !== '0'
+                ? 'Column updated.' : 'Column added.', true);
+            closeOcPanel();
+        })
+        .catch(function (err) { ocFlash('Save failed: ' + err.message, false); })
+        .finally(function () {
+            if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Column'; }
+        });
+    };
+
+    /* ── delete via AJAX ── */
+    window.deleteOcColumn = function (colId, colName, confirmed) {
+        if (!confirmed) {
+            cdimConfirm('Delete column "' + colName + '"?', { title: 'Delete column', okText: 'Delete', danger: true })
+                .then(function (ok) { if (ok) window.deleteOcColumn(colId, colName, true); });
+            return;
+        }
+
+        var token = (document.querySelector('[name=__RequestVerificationToken]') || {}).value || '';
+        var fd = new FormData();
+        fd.append('outputColumnId',  colId);
+        fd.append('clientPackageId', clientPackageId);
+        fd.append('__RequestVerificationToken', token);
+
+        fetch('/OutputMapping/Delete', {
+            method:  'POST',
+            body:    fd,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            if (!data.success) { ocFlash('Delete failed.', false); return; }
+
+            var row = document.querySelector('#oc-tbody tr[data-colid="' + colId + '"]');
+            if (row) row.remove();
+
+            var rows  = document.querySelectorAll('#oc-tbody tr.oc-row').length;
+            var h3 = document.querySelector('.oc-header-left h3, .pe-card-head h3');
+            if (h3) {
+                h3.textContent = 'Output Columns & Mapping  (' + rows + ')';
+            }
+
+            ocFlash('Column deleted.', true);
+        })
+        .catch(function (err) { ocFlash('Delete failed: ' + err.message, false); });
+    };
+
+    /* ── drag-to-reorder ── */
+    var dragSrc = null;
+    function ocInitDrag() {
+        var tbody = document.getElementById('oc-tbody');
+        if (!tbody) return;
+        tbody.querySelectorAll('.oc-row').forEach(function (row) {
+            var handle = row.querySelector('.oc-drag');
+            if (!handle) return;
+            handle.setAttribute('draggable', 'true');
+            handle.addEventListener('dragstart', function (e) {
+                dragSrc = row;
+                e.dataTransfer.effectAllowed = 'move';
+            });
+            row.addEventListener('dragover', function (e) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+            });
+            row.addEventListener('drop', function (e) {
+                e.preventDefault();
+                if (dragSrc && dragSrc !== row) {
+                    var tb   = row.parentNode;
+                    var rows = Array.from(tb.querySelectorAll('.oc-row'));
+                    var fi   = rows.indexOf(dragSrc);
+                    var ti   = rows.indexOf(row);
+                    if (fi < ti) tb.insertBefore(dragSrc, row.nextSibling);
+                    else         tb.insertBefore(dragSrc, row);
+                    ocSaveOrder();
+                }
+            });
+        });
+    }
+    ocInitDrag();
+
+    function ocSaveOrder() {
+        var ids = Array.from(document.getElementById('oc-tbody')
+            .querySelectorAll('.oc-row[data-colid]'))
+            .map(function (r) { return r.getAttribute('data-colid'); });
+
+        var token = (document.querySelector('[name=__RequestVerificationToken]') || {}).value || '';
+        var fd = new FormData();
+        fd.append('clientPackageId', clientPackageId);
+        ids.forEach(function (id) { fd.append('ids', id); });
+        fd.append('__RequestVerificationToken', token);
+
+        fetch('/PackageConfig/ReorderOutputColumns', { method: 'POST', body: fd })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (d.success) ocFlash('Order saved.', true); })
+        .catch(function () {});
+    }
+})();
+</script>

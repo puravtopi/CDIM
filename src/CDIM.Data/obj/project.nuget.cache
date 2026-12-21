@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "dgSpecHash": "4y4D4qCfVmQ=",
+  "success": true,
+  "projectFilePath": "E:\\CMOAxis\\Project\\CDM Scrubbing tool\\Solution\\src\\CDIM.Data\\CDIM.Data.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\ACER\\.nuget\\packages\\dapper\\2.1.35\\dapper.2.1.35.nupkg.sha512",
+    "C:\\Users\\ACER\\.nuget\\packages\\microsoft.extensions.logging.abstractions\\7.0.1\\microsoft.extensions.logging.abstractions.7.0.1.nupkg.sha512",
+    "C:\\Users\\ACER\\.nuget\\packages\\mysqlconnector\\2.3.7\\mysqlconnector.2.3.7.nupkg.sha512",
+    "C:\\Users\\ACER\\.nuget\\packages\\microsoft.windowsdesktop.app.ref\\8.0.24\\microsoft.windowsdesktop.app.ref.8.0.24.nupkg.sha512",
+    "C:\\Users\\ACER\\.nuget\\packages\\microsoft.netcore.app.ref\\8.0.24\\microsoft.netcore.app.ref.8.0.24.nupkg.sha512",
+    "C:\\Users\\ACER\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\8.0.24\\microsoft.aspnetcore.app.ref.8.0.24.nupkg.sha512"
+  ],
+  "logs": [
+    {
+      "code": "NU1902",
+      "level": "Warning",
+      "message": "Package 'MySqlConnector' 2.3.7 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-473q-m89c-ghf8",
+      "projectPath": "E:\\CMOAxis\\Project\\CDM Scrubbing tool\\Solution\\src\\CDIM.Data\\CDIM.Data.csproj",
+      "warningLevel": 1,
+      "filePath": "E:\\CMOAxis\\Project\\CDM Scrubbing tool\\Solution\\src\\CDIM.Data\\CDIM.Data.csproj",
+      "libraryId": "MySqlConnector",
+      "targetGraphs": [
+        "net8.0"
+      ]
+    }
+  ]
+}

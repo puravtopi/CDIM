@@ -1,0 +1,140 @@
+@model CDIM.Web.Models.ViewModels.SourceFieldEditViewModel
+
+<style>
+/* ── Edit field form ───────────────────────────────── */
+.sc-edit-body    { padding: 20px; }
+.sc-edit-section { margin-bottom: 20px; }
+.sc-edit-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .05em; color: var(--text-muted);
+    margin-bottom: 12px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+}
+.sc-edit-title-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; border-radius: 5px;
+    background: var(--primary, #2563eb); color: white; font-size: 10px;
+}
+.sc-two-col   { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.sc-three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+@@media (max-width: 640px) {
+    .sc-two-col, .sc-three-col { grid-template-columns: 1fr; }
+}
+
+/* Footer */
+.sc-edit-footer {
+    display: flex; justify-content: flex-end; gap: 8px;
+    padding: 14px 20px; border-top: 1px solid var(--border); background: var(--bg);
+}
+
+/* Variable preview badge */
+.sc-var-preview {
+    font-family: monospace; font-size: 12px;
+    padding: 7px 10px; border-radius: 7px;
+    background: #eff6ff; border: 1px solid #bfdbfe;
+    color: #1d4ed8; cursor: default; width: 100%; box-sizing: border-box;
+}
+
+/* Required toggle row */
+.sc-required-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; border-radius: 8px;
+    background: var(--bg); border: 1px solid var(--border);
+    cursor: pointer; user-select: none;
+}
+.sc-required-row:hover { border-color: var(--primary, #2563eb); }
+.sc-required-label { font-size: 13px; font-weight: 500; color: var(--text); flex: 1; }
+.sc-required-sub   { font-size: 11px; color: var(--text-muted); font-weight: 400; display: block; margin-top: 2px; }
+</style>
+
+<form method="post" asp-controller="SourceColumns" asp-action="Save">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="FieldId"         id="sc-edit-fieldId" />
+    <input type="hidden" asp-for="ClientPackageId" />
+
+    <div class="sc-edit-body">
+
+        @* ── Identity ── *@
+        <div class="sc-edit-section">
+            <div class="sc-edit-title">
+                <span class="sc-edit-title-icon">①</span> Column Identity
+            </div>
+            <div class="sc-two-col">
+                <div class="field">
+                    <label asp-for="FieldName">Column Name in File <span style="color:var(--primary,#2563eb)">*</span></label>
+                    <input asp-for="FieldName" id="sc-edit-fieldName" placeholder="e.g. EmploymentSSN" />
+                </div>
+                <div class="field">
+                    <label>Variable Reference (auto)</label>
+                    <input type="text" id="sc-var-preview" readonly class="sc-var-preview"
+                           value="{src.@(Model.FieldName)}" />
+                </div>
+            </div>
+        </div>
+
+        @* ── Type & Validation ── *@
+        <div class="sc-edit-section">
+            <div class="sc-edit-title">
+                <span class="sc-edit-title-icon">②</span> Type &amp; Constraints
+            </div>
+            <div class="sc-three-col">
+                <div class="field">
+                    <label asp-for="DataType">Data Type</label>
+                    <select asp-for="DataType">
+                        <option value="String">Text</option>
+                        <option value="Date">Date</option>
+                        <option value="Number">Number</option>
+                        <option value="Decimal">Decimal</option>
+                        <option value="Boolean">Boolean</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label asp-for="MaxLength">Max Length</label>
+                    <input asp-for="MaxLength" type="number" min="1" placeholder="blank = unlimited" />
+                </div>
+                <div class="field">
+                    <label asp-for="SortOrder">Sort Order</label>
+                    <input asp-for="SortOrder" type="number" min="0" />
+                </div>
+            </div>
+            <div class="field" style="margin-top:14px">
+                <label asp-for="FormatPattern">Format / Pattern</label>
+                <input asp-for="FormatPattern" placeholder="e.g. 999-99-9999 or MM/DD/YYYY or regex ^\d{3}-\d{2}-\d{4}$" />
+            </div>
+        </div>
+
+        @* ── Required toggle ── *@
+        <div class="sc-edit-section" style="margin-bottom:0">
+            <div class="sc-edit-title">
+                <span class="sc-edit-title-icon">③</span> Validation
+            </div>
+            <label class="sc-required-row" for="IsRequired">
+                <input asp-for="IsRequired" type="checkbox"
+                       style="width:16px;height:16px;cursor:pointer;accent-color:var(--primary,#2563eb);flex-shrink:0" />
+                <span class="sc-required-label">
+                    Required Field
+                    <span class="sc-required-sub">This column must be non-empty in every inbound row</span>
+                </span>
+            </label>
+        </div>
+
+    </div>
+
+    <div class="sc-edit-footer">
+        <button type="button" class="btn btn-ghost" onclick="closeScEditPanel()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Column</button>
+    </div>
+</form>
+
+<script>
+/* Update variable preview as user types column name */
+(function () {
+    var nameInput    = document.getElementById('sc-edit-fieldName');
+    var varPreview   = document.getElementById('sc-var-preview');
+    if (!nameInput || !varPreview) return;
+    nameInput.addEventListener('input', function () {
+        varPreview.value = '{src.' + (this.value || '') + '}';
+    });
+})();
+</script>

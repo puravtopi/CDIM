@@ -1,0 +1,17 @@
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\bin\Debug\net8.0\CDIM.Infrastructure.deps.json
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\bin\Debug\net8.0\CDIM.Infrastructure.dll
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\bin\Debug\net8.0\CDIM.Infrastructure.pdb
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\bin\Debug\net8.0\CDIM.Core.dll
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\bin\Debug\net8.0\CDIM.Data.dll
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\bin\Debug\net8.0\CDIM.Core.pdb
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\bin\Debug\net8.0\CDIM.Data.pdb
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\obj\Debug\net8.0\CDIM.Infrastructure.csproj.AssemblyReference.cache
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\obj\Debug\net8.0\CDIM.Infrastructure.GeneratedMSBuildEditorConfig.editorconfig
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\obj\Debug\net8.0\CDIM.Infrastructure.AssemblyInfoInputs.cache
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\obj\Debug\net8.0\CDIM.Infrastructure.AssemblyInfo.cs
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\obj\Debug\net8.0\CDIM.Infrastructure.csproj.CoreCompileInputs.cache
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\obj\Debug\net8.0\CDIM.Inf.2EAF5ABA.Up2Date
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\obj\Debug\net8.0\CDIM.Infrastructure.dll
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\obj\Debug\net8.0\refint\CDIM.Infrastructure.dll
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\obj\Debug\net8.0\CDIM.Infrastructure.pdb
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Infrastructure\obj\Debug\net8.0\ref\CDIM.Infrastructure.dll

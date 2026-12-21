@@ -1,0 +1,97 @@
+@model CDIM.Web.Models.ViewModels.OutputColumnEditViewModel
+
+<style>
+/* ── Edit column form ───────────────────────────────── */
+.oc-edit-body    { padding: 20px; }
+.oc-edit-section { margin-bottom: 20px; }
+.oc-edit-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .05em; color: var(--text-muted);
+    margin-bottom: 12px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+}
+.oc-edit-title-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; border-radius: 5px;
+    background: var(--primary, #2563eb); color: white; font-size: 10px;
+}
+.oc-two-col   { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.oc-three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+@@media (max-width: 640px) {
+    .oc-two-col, .oc-three-col { grid-template-columns: 1fr; }
+}
+
+/* Footer */
+.oc-edit-footer {
+    display: flex; justify-content: flex-end; gap: 8px;
+    padding: 14px 20px; border-top: 1px solid var(--border); background: var(--bg);
+}
+</style>
+
+<div class="oc-edit-body">
+
+    @* ── Identity ── *@
+    <div class="oc-edit-section">
+        <div class="oc-edit-title">
+            <span class="oc-edit-title-icon">①</span> Column Identity
+        </div>
+        <div class="oc-two-col">
+            <div class="field">
+                <label>Column Name <span style="color:var(--primary,#2563eb)">*</span></label>
+                <input type="text" id="oc-fld-name" placeholder="e.g. MemberID"
+                       value="@Model.OutputColumnName" />
+            </div>
+            <div class="field">
+                <label>Sort Order</label>
+                <input type="number" id="oc-fld-sort" min="0" value="@Model.SortOrder" />
+            </div>
+        </div>
+    </div>
+
+    @* ── Type & Source ── *@
+    <div class="oc-edit-section" style="margin-bottom:0">
+        <div class="oc-edit-title">
+            <span class="oc-edit-title-icon">②</span> Type &amp; Source Mapping
+        </div>
+        <div class="oc-two-col">
+            <div class="field">
+                <label>Column Type</label>
+                <select id="oc-fld-type">
+                    <option value="Text"    selected="@(Model.ColumnType == "Text"    ? "selected" : "")">Text</option>
+                    <option value="Date"    selected="@(Model.ColumnType == "Date" ? "selected" : "")">Date</option>
+                    <option value="Number"  selected="@(Model.ColumnType == "Number" ? "selected" : "")">Number</option>
+                    <option value="Boolean" selected="@(Model.ColumnType == "Boolean" ? "selected" : "")">Boolean</option>
+                    <option value="Lookup"  selected="@(Model.ColumnType == "Lookup"  ? "selected" : "")">Lookup</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>Source Field</label>
+                @{
+                    var curSrc = Model.SourceField ?? string.Empty;
+                    var curName = curSrc.StartsWith("{src.") && curSrc.EndsWith("}") ? curSrc.Substring(5, curSrc.Length - 6) : curSrc;
+                }
+                <select id="oc-fld-src">
+                    <option value="">— Select source column —</option>
+                    @foreach (var f in Model.SourceFieldOptions)
+                    {
+                        <option value="{src.@f}" selected="@(f == curName ? "selected" : null)">{src.@f}</option>
+                    }
+                    @if (curName.Length > 0 && !Model.SourceFieldOptions.Contains(curName))
+                    {
+                        <option value="@curSrc" selected="selected">@curSrc</option>
+                    }
+                </select>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<input type="hidden" id="oc-fld-id"  value="@Model.OutputColumnId" />
+<input type="hidden" id="oc-fld-pkg" value="@Model.ClientPackageId" />
+
+<div class="oc-edit-footer">
+    <button type="button" class="btn btn-ghost" onclick="closeOcPanel()">Cancel</button>
+    <button type="button" class="btn btn-primary" id="oc-save-btn" onclick="saveOcColumn()">Save Column</button>
+</div>

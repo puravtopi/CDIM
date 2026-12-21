@@ -1,0 +1,228 @@
+@model ClientsListViewModel
+@{
+    ViewData["Title"] = "Client Management";
+}
+
+<div class="content-header">
+    <div>
+        <h1>Client Management</h1>
+        <p class="sub">Manage clients and their packages</p>
+    </div>
+    <div class="header-actions">
+        <a asp-action="Add" class="btn btn-primary btn-add-new">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+            Add Client
+        </a>
+    </div>
+</div>
+
+@if (TempData["Success"] is string successMsg)
+{
+    <div class="alert alert-success">@successMsg</div>
+}
+@if (TempData["Warning"] is string warnMsg)
+{
+    <div class="alert alert-warning">@warnMsg</div>
+}
+
+<!-- ── Clients table panel ── -->
+<div class="panel" style="margin-bottom:22px">
+    <div class="panel-header" style="flex-wrap:wrap;gap:10px">
+        <h2>All Clients</h2>
+        <div class="panel-actions" style="flex:1;justify-content:flex-end;flex-wrap:wrap;gap:8px">
+            <form id="client-filter-form" method="get" asp-action="Index" style="display:contents">
+                <input type="text" name="search" value="@Model.SearchQuery"
+                       placeholder="Search by name or package…"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('client-filter-form').submit();}"
+                       style="border:1px solid var(--border);border-radius:6px;
+                              padding:7px 11px;font-size:12.5px;font-family:inherit;
+                              color:var(--text);background:var(--panel);min-width:220px" />
+                <button type="button" onclick="document.getElementById('client-filter-form').submit()"
+                        style="border:1px solid var(--border);border-radius:6px;
+                               padding:7px 13px;font-size:12.5px;font-family:inherit;
+                               color:var(--text);background:var(--panel);cursor:pointer">Search</button>
+
+                <label class="inactive-toggle">
+                    <input type="checkbox" name="showInactive" value="true"
+                           @(Model.ShowInactive ? "checked" : "") onchange="this.form.submit()" />
+                    <span>Show inactive</span>
+                </label>
+
+                @if (!string.IsNullOrEmpty(Model.SearchQuery) || Model.ShowInactive)
+                {
+                    <a asp-action="Index" class="btn btn-ghost btn-sm">Clear</a>
+                }
+            </form>
+        </div>
+    </div>
+
+    @if (!Model.Clients.Any())
+    {
+        <div class="empty-state">
+            <div class="empty-icon">🏢</div>
+            <p>No clients found@(Model.ShowInactive ? "" : " — try enabling 'Show inactive'").</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Client</th>
+                        <th>Default Package</th>
+                        <th>SFTP Inbound</th>
+                        <th>SFTP Outbound</th>
+                        <th>Packages</th>
+                        <th>Created</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model.Clients)
+                    {
+                        <tr class="@(c.IsActive ? "" : "row-inactive")">
+                            <!-- Avatar + name -->
+                            <td>
+                                <div style="display:flex;align-items:center;gap:9px">
+                                    <div class="user-avatar" style="width:30px;height:30px;font-size:11px;flex-shrink:0">
+                                        @(c.Name.Length > 0 ? char.ToUpper(c.Name[0]).ToString() : "?")
+                                    </div>
+                                    <div>
+                                        <div style="font-weight:600;white-space:nowrap">@c.Name</div>
+                                        <div style="font-size:11px;color:var(--text-muted)">ID #@c.ClientId</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                @if (c.DefaultPackageName != null)
+                                {
+                                    <span class="pkg-chip">@c.DefaultPackageName</span>
+                                }
+                                else
+                                {
+                                    <span style="color:var(--text-muted);font-size:12.5px">—</span>
+                                }
+                            </td>
+                            <td class="path-cell" style="color:var(--text-muted)">@(c.DefaultSftpInboundPath ?? "—")</td>
+                            <td class="path-cell" style="color:var(--text-muted)">@(c.DefaultSftpOutboundPath ?? "—")</td>
+                            <td style="color:var(--text-muted);font-size:12.5px;white-space:nowrap">
+                                @* <a asp-action="Packages" asp-route-clientId="@c.ClientId"
+                                   class="pkg-count-badge"> *@
+                                @c.PackageCount pkg@(c.PackageCount != 1 ? "s" : "")
+                                @*  </a> *@
+                            </td>
+                            <td style="color:var(--text-muted);font-size:12.5px;white-space:nowrap">@c.CreatedAt.ToString("dd MMM yyyy")</td>
+                            <td>
+                                <span class="badge @(c.IsActive ? "success" : "inactive")">
+                                    @(c.IsActive ? "Active" : "Inactive")
+                                </span>
+                            </td>
+                            <td>
+                                <div style="display:flex;gap:6px;align-items:center">
+                                    <a asp-action="Edit" asp-route-id="@c.ClientId"
+                                       class="btn-icon" title="Edit @c.Name">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
+                                    </a>
+                                    <form method="post" asp-action="ToggleActive" style="display:inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="clientId" value="@c.ClientId" />
+                                        <input type="hidden" name="activate" value="@(!c.IsActive)" />
+                                        <button type="submit"
+                                                class="btn-icon @(c.IsActive ? "icon-danger" : "icon-success")"
+                                                title="@(c.IsActive ? "Deactivate" : "Activate") @c.Name"
+                                                onclick="return confirm('@(c.IsActive ? "Deactivate" : "Activate") @c.Name?')">
+                                            @if (c.IsActive)
+                                            {
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="4.93" y1="4.93" x2="19.07" y2="19.07" /></svg>
+                                            }
+                                            else
+                                            {
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+                                            }
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Footer -->
+        <div class="scale-note" style="display:flex;align-items:center;justify-content:space-between;padding:10px 18px">
+            <span>Showing @Model.Clients.Count() client@(Model.Clients.Count() != 1 ? "s" : "")</span>
+        </div>
+    }
+</div>
+
+<style>
+    .inactive-toggle {
+        display: flex;
+        align-items: center;
+        gap: .4rem;
+        font-size: 12.5px;
+        color: var(--text-muted,#6b7280);
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .row-inactive td {
+        opacity: .55;
+    }
+
+    .pkg-chip {
+        display: inline-block;
+        padding: .2rem .6rem;
+        border-radius: .3rem;
+        font-size: .75rem;
+        font-weight: 600;
+        background: #ede9fe;
+        color: #5b21b6;
+    }
+
+    .pkg-count-badge {
+        display: inline-block;
+        padding: .2rem .55rem;
+        border-radius: .3rem;
+        font-size: .75rem;
+        font-weight: 600;
+        background: #e0f2fe;
+        color: #075985;
+        text-decoration: none;
+    }
+
+    .path-cell {
+        font-size: 12px;
+        font-family: ui-monospace,monospace;
+        max-width: 180px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .empty-state {
+        padding: 3.5rem 1rem;
+        text-align: center;
+        color: var(--text-muted,#6b7280);
+    }
+
+    .empty-icon {
+        font-size: 2.5rem;
+        margin-bottom: .5rem;
+    }
+
+    .alert-success {
+        background: #d1fae5;
+        color: #065f46;
+        border: 1px solid #6ee7b7;
+    }
+
+    .alert-warning {
+        background: #fef3c7;
+        color: #92400e;
+        border: 1px solid #fcd34d;
+    }
+</style>

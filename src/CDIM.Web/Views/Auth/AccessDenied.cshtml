@@ -1,0 +1,12 @@
+@{
+    ViewData["Title"] = "Access denied";
+}
+<div style="max-width:520px;margin:80px auto;text-align:center">
+    <div style="font-size:42px">🔒</div>
+    <h2 style="margin:12px 0 6px">Access denied</h2>
+    <p style="color:var(--text-muted);line-height:1.6">
+        Your role or client access does not include this screen or this client's data.
+        If you need it, ask an administrator to update your role or client access.
+    </p>
+    <a asp-controller="Dashboard" asp-action="Index" class="btn btn-primary">Back to Dashboard</a>
+</div>

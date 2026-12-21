@@ -1,0 +1,46 @@
+@model CDIM.Web.Models.ViewModels.OutputColumnMappingViewModel
+@using System.Text.Json
+@{
+    Layout = null;
+
+    // Everything the editor script needs. System.Text.Json escapes < > & ' so the
+    // block below cannot break out of its <script> tag.
+    var mapData = JsonSerializer.Serialize(new
+    {
+        outputColumnId  = Model.OutputColumnId,
+        clientPackageId = Model.ClientPackageId,
+        name            = Model.OutputColumnName,
+        columnType      = Model.ColumnType,
+        sourceField     = Model.SourceField,
+        columns         = Model.SourceColumns.Select(c => new { name = c.Name, dataType = c.DataType }),
+        config          = Model.ConfigJson
+    });
+}
+
+<div class="panel mp-panel" id="oc-map-panel">
+    @Html.AntiForgeryToken()
+
+    <div class="panel-header">
+        <div>
+            <h2>Mapping · <span id="mpName">@Model.OutputColumnName</span></h2>
+            <div class="panel-sub">Branches are checked top to bottom. Each has optional conditions and an output: a column, a fixed value, or blank. The first branch that matches sets the output; otherwise Else applies.</div>
+        </div>
+        <div class="panel-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-act="add-branch">+ Add Branch</button>
+            <button type="button" class="btn btn-primary btn-sm" data-act="apply">Apply</button>
+        </div>
+    </div>
+
+    <div class="panel-body">
+        <div id="mp-flash" class="mp-flash"></div>
+
+        <div id="mpBranches"></div>
+
+        <h3 class="mp-sub">Sample rows</h3>
+        <div class="table-wrap mp-samples-wrap">
+            <table class="data-table" id="mpSamples"></table>
+        </div>
+    </div>
+
+    <script type="application/json" id="oc-map-data">@Html.Raw(mapData)</script>
+</div>

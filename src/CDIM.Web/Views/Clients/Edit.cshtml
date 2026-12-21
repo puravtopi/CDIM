@@ -1,0 +1,110 @@
+@model EditClientViewModel
+@{ ViewData["Title"] = "Edit Client"; }
+
+<div class="form-page">
+    <div class="form-header">
+        <a asp-action="Index" class="back-link">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            Back to Clients
+        </a>
+        <div class="header-row">
+            <div>
+                <h1 class="form-title">Edit Client</h1>
+                <p class="form-sub">Client ID #@Model.ClientId</p>
+            </div>
+            <span class="badge @(Model.IsActive ? "badge-active" : "badge-inactive")">
+                @(Model.IsActive ? "Active" : "Inactive")
+            </span>
+        </div>
+    </div>
+
+    <form asp-action="Edit" method="post" class="client-form">
+        @Html.AntiForgeryToken()
+        <input asp-for="ClientId" type="hidden" />
+
+        <div class="form-card">
+            <h2 class="section-heading">Client Details</h2>
+            <div class="form-row single">
+                <div class="form-group">
+                    <label asp-for="Name" class="form-label"></label>
+                    <input asp-for="Name" class="form-control" autocomplete="off" />
+                    <span asp-validation-for="Name" class="field-error"></span>
+                </div>
+            </div>
+            <p class="section-hint" style="margin-top:.75rem">
+                Package names and SFTP paths are managed on the
+                <a asp-action="Packages" asp-route-clientId="@Model.ClientId">Packages screen</a>.
+            </p>
+        </div>
+
+        <div class="form-card">
+            <h2 class="section-heading">Account Status</h2>
+            <div class="form-group toggle-group">
+                <label class="toggle-label">
+                    <input asp-for="IsActive" type="checkbox" class="toggle-input" />
+                    <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                    <span class="toggle-text">Client is active</span>
+                </label>
+                <p class="field-hint">Inactive clients are hidden from file processing screens. All their data is preserved.</p>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}
+
+<style>
+.form-page      { max-width:860px; }
+.form-header    { margin-bottom:1.5rem; }
+.back-link      { display:inline-flex; align-items:center; gap:.35rem; color:var(--primary,#003049); font-size:.875rem; text-decoration:none; margin-bottom:.75rem; }
+.back-link:hover{ text-decoration:underline; }
+.header-row     { display:flex; justify-content:space-between; align-items:flex-start; }
+.form-title     { font-size:1.35rem; font-weight:700; margin:0 0 .2rem; }
+.form-sub       { color:var(--text-muted,#6b7280); font-size:.875rem; margin:0; }
+
+.badge          { display:inline-block; padding:.25rem .65rem; border-radius:9999px; font-size:.75rem; font-weight:600; }
+.badge-active   { background:#d1fae5; color:#065f46; }
+.badge-inactive { background:#fee2e2; color:#991b1b; }
+
+.form-card      { background:var(--surface,#fff); border:1px solid var(--border,#e5e7eb); border-radius:.6rem; padding:1.5rem; margin-bottom:1.25rem; }
+.section-heading{ display:flex; align-items:center; font-size:.8rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--text-muted,#6b7280); margin:0 0 .4rem; }
+.section-hint   { font-size:.8rem; color:var(--text-muted,#6b7280); margin:0 0 1rem; }
+
+.form-row        { display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; }
+.form-row.single { grid-template-columns:1fr; max-width:420px; }
+@@media(max-width:600px){ .form-row { grid-template-columns:1fr; } }
+.form-group     { display:flex; flex-direction:column; gap:.35rem; }
+.form-label     { font-size:.8rem; font-weight:600; color:var(--text,#111); }
+.form-control   { padding:.5rem .75rem; border:1px solid var(--border,#e5e7eb); border-radius:.4rem; font-size:.875rem; background:var(--surface,#fff); color:var(--text,#111); width:100%; box-sizing:border-box; }
+.form-control:focus { outline:none; border-color:var(--primary,#003049); box-shadow:0 0 0 2px rgba(0,48,73,.1); }
+.field-error    { color:#dc2626; font-size:.75rem; }
+.field-hint     { color:var(--text-muted,#6b7280); font-size:.75rem; margin:0; }
+
+.path-input-wrap{ display:flex; align-items:center; border:1px solid var(--border,#e5e7eb); border-radius:.4rem; overflow:hidden; background:var(--surface,#fff); }
+.path-prefix    { padding:.5rem .6rem; font-size:.875rem; font-family:ui-monospace,monospace; color:var(--text-muted,#6b7280); background:var(--surface-alt,#f9fafb); border-right:1px solid var(--border,#e5e7eb); flex-shrink:0; }
+.path-input     { border:none !important; border-radius:0 !important; font-family:ui-monospace,monospace; }
+.path-input:focus { box-shadow:none !important; }
+.path-input-wrap:focus-within { outline:2px solid var(--primary,#003049); outline-offset:-1px; }
+
+/* Active toggle switch */
+.toggle-group   { margin-top:.25rem; }
+.toggle-label   { display:inline-flex; align-items:center; gap:.75rem; cursor:pointer; user-select:none; }
+.toggle-input   { position:absolute; opacity:0; width:0; height:0; }
+.toggle-track   { width:2.5rem; height:1.4rem; background:#d1d5db; border-radius:9999px; position:relative; transition:background .2s; flex-shrink:0; }
+.toggle-input:checked ~ .toggle-track { background:var(--primary,#003049); }
+.toggle-thumb   { position:absolute; top:.15rem; left:.15rem; width:1.1rem; height:1.1rem; background:#fff; border-radius:50%; transition:transform .2s; }
+.toggle-input:checked ~ .toggle-track .toggle-thumb { transform:translateX(1.1rem); }
+.toggle-text    { font-size:.875rem; font-weight:600; color:var(--text,#111); }
+
+.form-actions   { display:flex; gap:.75rem; justify-content:flex-end; }
+.btn-secondary  { background:var(--surface,#fff); border:1px solid var(--border,#e5e7eb); color:var(--text,#111); }
+</style>

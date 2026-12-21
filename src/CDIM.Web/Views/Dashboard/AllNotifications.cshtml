@@ -1,0 +1,224 @@
+@using CDIM.Core.Models
+@{
+    ViewData["Title"] = "Notifications";
+    var items       = (IReadOnlyList<AppNotification>)ViewBag.Items;
+    int total       = ViewBag.Total;
+    int pg          = ViewBag.Page;
+    int pageSize    = ViewBag.PageSize;
+    string sev      = ViewBag.Severity ?? "";
+    string search   = ViewBag.Search ?? "";
+    bool unreadOnly = ViewBag.UnreadOnly;
+    int unread      = ViewBag.Unread;
+    int pages       = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
+    int from        = total == 0 ? 0 : (pg - 1) * pageSize + 1;
+    int to          = Math.Min(total, pg * pageSize);
+    string Color(string s) => s switch { "success" => "#16a34a", "warning" => "#d97706", "error" => "#dc2626", _ => "#2563eb" };
+    string Soft(string s)  => s switch { "success" => "#d1fae5", "warning" => "#fef3c7", "error" => "#fee2e2", _ => "#dbeafe" };
+    string Label(string s) => s switch { "success" => "Success", "warning" => "Warning", "error" => "Error", _ => "Info" };
+    string Icon(string s)  => s switch { "success" => "✓", "warning" => "!", "error" => "✕", _ => "i" };
+    string PageUrl(int p)  => Url.Action("AllNotifications", "Dashboard", new { page = p, severity = sev, unreadOnly, search, pageSize });
+    // page numbers to show: first, last, and 2 either side of the current page, with gaps as ellipses
+    var nums = new List<int>();
+    for (int i = 1; i <= pages; i++) if (i == 1 || i == pages || Math.Abs(i - pg) <= 2) nums.Add(i);
+}
+
+<div class="content-header">
+    <div>
+        <h1>Notifications</h1>
+        <p class="sub">Pickup, processing, approval and delivery activity@(unread > 0 ? $" · {unread} unread" : "")</p>
+    </div>
+    <div class="header-actions">
+        <button type="button" class="btn btn-primary btn-add-new" id="nt-markall" @(unread == 0 ? "disabled" : "")>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+            Mark all as read
+        </button>
+    </div>
+</div>
+@Html.AntiForgeryToken()
+
+<!-- ── Notifications table panel ── -->
+<div class="panel" style="margin-bottom:22px">
+    <div class="panel-header" style="flex-wrap:wrap;gap:10px">
+        <h2>All Notifications</h2>
+        <div class="panel-actions" style="flex:1;justify-content:flex-end;flex-wrap:wrap;gap:8px">
+            <form id="nt-filter-form" method="get" asp-action="AllNotifications" asp-controller="Dashboard" style="display:contents">
+                <input type="hidden" name="pageSize" value="@pageSize" />
+                <input type="text" name="search" value="@search"
+                       placeholder="Search by title, message or source…"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('nt-filter-form').submit();}"
+                       style="border:1px solid var(--border);border-radius:6px;
+                              padding:7px 11px;font-size:12.5px;font-family:inherit;
+                              color:var(--text);background:var(--panel);min-width:220px" />
+                <select name="severity" onchange="this.form.submit()"
+                        style="border:1px solid var(--border);border-radius:6px;
+                               padding:7px 11px;font-size:12.5px;font-family:inherit;
+                               color:var(--text);background:var(--panel)">
+                    <option value="" selected="@(sev == "")">All types</option>
+                    <option value="error"   selected="@(sev == "error")">Errors</option>
+                    <option value="warning" selected="@(sev == "warning")">Warnings</option>
+                    <option value="success" selected="@(sev == "success")">Success</option>
+                    <option value="info"    selected="@(sev == "info")">Info</option>
+                </select>
+                <button type="button" onclick="document.getElementById('nt-filter-form').submit()"
+                        style="border:1px solid var(--border);border-radius:6px;
+                               padding:7px 13px;font-size:12.5px;font-family:inherit;
+                               color:var(--text);background:var(--panel);cursor:pointer">Search</button>
+
+                <label class="inactive-toggle">
+                    <input type="checkbox" name="unreadOnly" value="true"
+                           @(unreadOnly ? "checked" : "") onchange="this.form.submit()" />
+                    <span>Unread only</span>
+                </label>
+
+                @if (!string.IsNullOrEmpty(search) || sev != "" || unreadOnly)
+                {
+                    <a asp-action="AllNotifications" asp-controller="Dashboard" class="btn btn-ghost btn-sm">Clear</a>
+                }
+            </form>
+        </div>
+    </div>
+
+    @if (items.Count == 0)
+    {
+        <div class="empty-state">
+            <div class="empty-icon">🔔</div>
+            <p>No notifications found@(unreadOnly ? " — try turning off 'Unread only'" : "").</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Notification</th>
+                        <th>Source</th>
+                        <th>Type</th>
+                        <th>Received</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var n in items)
+                    {
+                        var when = DateTime.SpecifyKind(n.CreatedAt, DateTimeKind.Utc).ToString("o");
+                        <tr class="nt-row" data-id="@n.NotificationId" data-link="@n.Link" style="cursor:pointer">
+                            <td>
+                                <div style="display:flex;align-items:center;gap:9px">
+                                    <div class="user-avatar" style="width:30px;height:30px;font-size:12px;flex-shrink:0;background:@Soft(n.Severity);color:@Color(n.Severity)">@Icon(n.Severity)</div>
+                                    <div style="min-width:0">
+                                        <div style="font-weight:@(n.IsRead ? "500" : "700")">@n.Title</div>
+                                        @if (!string.IsNullOrWhiteSpace(n.Message))
+                                        {
+                                            <div class="nt-msg" title="@n.Message">@n.Message</div>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                            <td style="color:var(--text-muted);font-size:12.5px">@(string.IsNullOrWhiteSpace(n.Source) ? "—" : n.Source)</td>
+                            <td><span class="nt-chip" style="background:@Soft(n.Severity);color:@Color(n.Severity)">@Label(n.Severity)</span></td>
+                            <td style="color:var(--text-muted);font-size:12.5px;white-space:nowrap"><span class="nt-when" data-utc="@when"></span></td>
+                            <td>
+                                <span class="badge @(n.IsRead ? "inactive" : "success")">@(n.IsRead ? "Read" : "New")</span>
+                            </td>
+                            <td>
+                                <div style="display:flex;gap:6px;align-items:center">
+                                    @if (!string.IsNullOrEmpty(n.Link))
+                                    {
+                                        <a href="@n.Link" class="btn-icon nt-open" title="Open">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+                                        </a>
+                                    }
+                                    @if (!n.IsRead)
+                                    {
+                                        <button type="button" class="btn-icon icon-success nt-read" title="Mark as read">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Footer: summary, rows per page, page numbers -->
+        <div class="scale-note nt-pager">
+            <span>Showing @from–@to of @total notification@(total != 1 ? "s" : "")</span>
+            <span style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+                <label style="display:flex;align-items:center;gap:6px;font-size:12px">Rows per page
+                    <select onchange="window.location.href=this.value"
+                            style="border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;font-family:inherit;color:var(--text);background:var(--panel)">
+                        @foreach (var sz in new[] { 10, 25, 50, 100 })
+                        {
+                            <option value="@Url.Action("AllNotifications", "Dashboard", new { page = 1, severity = sev, unreadOnly, search, pageSize = sz })" selected="@(sz == pageSize)">@sz</option>
+                        }
+                    </select>
+                </label>
+                @if (pages > 1)
+                {
+                    <nav class="nt-pages" aria-label="Pages">
+                        @if (pg > 1) { <a class="nt-pg" href="@PageUrl(pg - 1)" title="Previous">‹</a> } else { <span class="nt-pg disabled">‹</span> }
+                        @{ int prev = 0; }
+                        @foreach (var p in nums)
+                        {
+                            if (prev != 0 && p - prev > 1) { <span class="nt-gap">…</span> }
+                            if (p == pg) { <span class="nt-pg active">@p</span> } else { <a class="nt-pg" href="@PageUrl(p)">@p</a> }
+                            prev = p;
+                        }
+                        @if (pg < pages) { <a class="nt-pg" href="@PageUrl(pg + 1)" title="Next">›</a> } else { <span class="nt-pg disabled">›</span> }
+                    </nav>
+                }
+            </span>
+        </div>
+    }
+</div>
+
+<style>
+    .inactive-toggle { display: flex; align-items: center; gap: .4rem; font-size: 12.5px; color: var(--text-muted,#6b7280); cursor: pointer; white-space: nowrap; }
+    .empty-state { padding: 3.5rem 1rem; text-align: center; color: var(--text-muted,#6b7280); }
+    .empty-icon { font-size: 2.5rem; margin-bottom: .5rem; }
+    .nt-row:hover td { background: var(--bg,#f3f4f6); }
+    .nt-msg { font-size: 11.5px; color: var(--text-muted,#6b7280); margin-top: 2px; max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .nt-pager { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 10px 18px; }
+    .nt-pages { display: flex; gap: 4px; align-items: center; }
+    .nt-pg { min-width: 30px; height: 30px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border,#e3e7ed);
+             border-radius: 6px; font-size: 12.5px; color: var(--text,#111827); background: var(--panel,#fff); text-decoration: none; }
+    a.nt-pg:hover { background: var(--bg,#f3f4f6); }
+    .nt-pg.active { background: var(--primary,#2563eb); border-color: var(--primary,#2563eb); color: #fff; font-weight: 600; }
+    .nt-pg.disabled { opacity: .45; }
+    .nt-gap { padding: 0 4px; color: var(--text-muted,#6b7280); }
+    .nt-chip { display: inline-block; padding: .2rem .6rem; border-radius: .3rem; font-size: .75rem; font-weight: 600; }
+</style>
+
+@section Scripts {
+<script>
+(function () {
+    function token() { var t = document.querySelector('input[name="__RequestVerificationToken"]'); return t ? t.value : ''; }
+    function mark(id) {
+        var fd = new FormData(); if (id) fd.append('id', id); fd.append('__RequestVerificationToken', token());
+        return fetch('/Dashboard/MarkNotificationsRead', { method: 'POST', body: fd });
+    }
+    document.querySelectorAll('.nt-when').forEach(function (el) {
+        var d = new Date(el.dataset.utc);
+        el.textContent = d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' +
+                         d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    });
+    document.querySelectorAll('.nt-row').forEach(function (row) {
+        row.addEventListener('click', function (ev) {
+            if (ev.target.closest('.nt-read') || ev.target.closest('.nt-open')) return;
+            var link = row.dataset.link;
+            mark(row.dataset.id).then(function () { if (link) window.location.href = link; else window.location.reload(); });
+        });
+        var r = row.querySelector('.nt-read');
+        if (r) r.addEventListener('click', function () { mark(row.dataset.id).then(function () { window.location.reload(); }); });
+        var o = row.querySelector('.nt-open');
+        if (o) o.addEventListener('click', function (ev) { ev.preventDefault(); mark(row.dataset.id).then(function () { window.location.href = o.getAttribute('href'); }); });
+    });
+    var all = document.getElementById('nt-markall');
+    if (all) all.addEventListener('click', function () { mark(0).then(function () { window.location.reload(); }); });
+})();
+</script>
+}

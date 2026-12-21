@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Dapper"          Version="2.1.35" />
+    <PackageReference Include="MySqlConnector"  Version="2.3.7"  />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CDIM.Core\CDIM.Core.csproj" />
+  </ItemGroup>
+</Project>

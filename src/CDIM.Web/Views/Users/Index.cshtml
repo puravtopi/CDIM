@@ -1,0 +1,1061 @@
+@model UsersListViewModel
+@{
+    ViewData["Title"] = "User Management";
+
+    /* ── role helpers ── */
+    string RoleClass(string role) => role switch {
+        "Admin"          => "admin",
+        "Administrator"  => "admin",
+        "PackageManager" => "pm",
+        "Processor"      => "proc",
+        "ProcessManager" => "prmgr",
+        "Viewer"         => "view",
+        _                => "view"
+    };
+    string RoleLabel(string role) => role switch {
+        "Admin"          => "Administrator",
+        "Administrator"  => "Administrator",
+        "PackageManager" => "Package Manager",
+        "Processor"      => "Processor",
+        "ProcessManager" => "Process Manager",
+        "Viewer"         => "Viewer",
+        _                => role
+    };
+
+    /* ── stat counts ── */
+    int totalUsers       = Model.Users.Count;
+    int activeUsers      = Model.Users.Count(u => u.IsActive);
+    int countAdmin       = Model.Users.Count(u => u.Role is "Admin" or "Administrator");
+    int countPkgMgr      = Model.Users.Count(u => u.Role == "PackageManager");
+    int countProcessor   = Model.Users.Count(u => u.Role == "Processor");
+    int countProcMgr     = Model.Users.Count(u => u.Role == "ProcessManager");
+    int countViewer      = Model.Users.Count(u => u.Role == "Viewer");
+
+    /* ── last-login formatter ── */
+    string FmtLogin(DateTime? dt) {
+        if (dt == null) return "Never";
+        if (dt.Value.Date == DateTime.Today) return "Today " + dt.Value.ToString("HH:mm");
+        return dt.Value.ToString("MMM d, HH:mm");
+    }
+
+    /* ── detect add-user form server-side errors (to auto-switch tab) ── */
+    bool hasInviteErrors = !ViewData.ModelState.IsValid &&
+        ViewData.ModelState.Keys.Any(k => k == "FullName" || k == "Email" || k == "Role"
+                                       || k == "Password" || k == "ConfirmPassword" || k == "ClientAccess");
+}
+
+<style>
+/* ── Edit panel styles ── */
+.perm-card        { background:var(--panel,#fff); border:1px solid var(--border,#e3e7ed);
+                    border-radius:10px; margin-bottom:18px; overflow:hidden; }
+
+.uc-head          { display:flex; align-items:center; gap:14px; padding:16px 20px;
+                    border-bottom:1px solid var(--border,#e3e7ed); flex-wrap:wrap; }
+.uc-avatar        { width:52px; height:52px; border-radius:50%;
+                    background:var(--primary,#003049); display:flex;
+                    align-items:center; justify-content:center;
+                    font-size:16px; font-weight:700; color:#fff; flex-shrink:0; }
+.uc-meta          { flex:1; min-width:0; }
+.uc-meta h2       { font-size:1.05rem; font-weight:700; margin:0 0 2px; color:var(--text,#1f2733); }
+.uc-meta p        { font-size:12px; color:var(--text-muted,#6b7684); margin:0; }
+.uc-btns          { display:flex; gap:8px; margin-left:auto; }
+
+.uc-body          { padding:18px 20px; }
+.uc-fields        { display:grid; grid-template-columns:1fr 1fr 180px; gap:14px; }
+@@media(max-width:700px){ .uc-fields { grid-template-columns:1fr; } }
+
+.fl               { font-size:11.5px; font-weight:600; color:var(--text,#1f2733);
+                    margin-bottom:5px; display:block; }
+.fc               { width:100%; padding:7px 10px; border:1px solid var(--border,#e3e7ed);
+                    border-radius:6px; font-size:13px; background:var(--panel,#fff);
+                    color:var(--text,#1f2733); box-sizing:border-box; }
+.fc:focus         { outline:none; border-color:var(--primary,#003049);
+                    box-shadow:0 0 0 2px rgba(0,48,73,.1); }
+.fc:disabled      { background:#f4f6f9; color:#9ca3af; }
+
+.pp-head          { display:flex; align-items:center; justify-content:space-between;
+                    padding:13px 20px; border-bottom:1px solid var(--border,#e3e7ed); }
+.pp-head h3       { font-size:13px; font-weight:700; margin:0; color:var(--text,#1f2733); }
+.pp-note          { font-size:11.5px; color:var(--text-muted,#6b7684); }
+.pp-body          { padding:14px 20px; }
+
+.ra-row           { display:flex; align-items:flex-start; gap:10px; padding:12px 14px;
+                    background:#f8f9fb; border:1px solid var(--border,#e3e7ed);
+                    border-radius:8px; margin-bottom:10px; }
+.ra-num           { width:24px; height:24px; border-radius:50%;
+                    background:var(--primary,#003049); color:#fff; font-size:11px;
+                    font-weight:700; display:flex; align-items:center; justify-content:center;
+                    flex-shrink:0; margin-top:6px; }
+.ra-fields        { flex:1; min-width:0; }
+.ra-top           { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+.ra-sel           { flex:1; padding:7px 10px; border:1px solid var(--border,#e3e7ed);
+                    border-radius:6px; font-size:13px; background:var(--panel,#fff);
+                    color:var(--text,#1f2733); }
+.ra-del           { background:none; border:none; cursor:pointer; color:#9ca3af;
+                    padding:4px 6px; border-radius:4px; display:flex; align-items:center; }
+.ra-del:hover     { color:#c0392b; background:#fef2f2; }
+
+.cl-chips         { display:flex; flex-wrap:wrap; gap:6px; }
+.cl-chip          { display:inline-flex; align-items:center; gap:5px; padding:4px 10px;
+                    border:1px solid var(--border,#e3e7ed); border-radius:999px; font-size:12px;
+                    cursor:pointer; user-select:none; color:var(--text-muted,#6b7684);
+                    background:var(--panel,#fff); transition:all .15s; }
+.cl-chip input    { display:none; }
+.cl-chip.on       { background:var(--primary,#003049); color:#fff;
+                    border-color:var(--primary,#003049); }
+
+.btn-add-role     { display:inline-flex; align-items:center; gap:5px; padding:7px 14px;
+                    border:1.5px dashed var(--border,#e3e7ed); border-radius:6px;
+                    background:none; color:var(--text-muted,#6b7684); font-size:13px;
+                    cursor:pointer; margin-top:4px; font-family:inherit; }
+.btn-add-role:hover { border-color:var(--primary,#003049); color:var(--primary,#003049); }
+
+.cap-wrap         { overflow-x:auto; }
+.cap-tbl          { width:100%; border-collapse:collapse; font-size:12.5px; }
+.cap-tbl th       { padding:10px 14px; text-align:center; font-size:11px; font-weight:700;
+                    text-transform:uppercase; letter-spacing:.05em;
+                    color:var(--text-muted,#6b7684);
+                    border-bottom:1px solid var(--border,#e3e7ed); }
+.cap-tbl th:first-child { text-align:left; }
+.cap-tbl td       { padding:9px 14px; text-align:center;
+                    border-bottom:1px solid #f0f2f5; color:var(--text-muted,#6b7684); }
+.cap-tbl td:first-child { text-align:left; color:var(--text,#1f2733); font-weight:500; }
+.cap-tbl .ck      { color:#1a9e5c; font-weight:700; }
+.cap-tbl .vo      { color:#f99e33; font-size:11px; }
+.cap-tbl th.hi    { color:var(--primary,#003049); background:#eef2ff; }
+.cap-tbl td.hi    { background:#eef2ff; }
+
+.opt-tag          { background:#f4f6f9; color:#6b7684; font-size:10.5px;
+                    padding:2px 7px; border-radius:4px; margin-left:8px; font-weight:500; }
+.section-hint     { font-size:12px; color:var(--text-muted,#6b7684); margin:0 0 14px; }
+.pwd-row          { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@@media(max-width:600px){ .pwd-row { grid-template-columns:1fr; } }
+.ie               { position:relative; }
+.ie .fc           { padding-right:36px; }
+.ie-btn           { position:absolute; right:8px; top:50%; transform:translateY(-50%);
+                    background:none; border:none; cursor:pointer; color:#9ca3af; padding:2px; }
+</style>
+
+<!-- ── Page header (always visible) ── -->
+<div class="content-header">
+    <div>
+        <h1>User Management</h1>
+        <p class="sub">Manage CDIM users and their package role assignments</p>
+    </div>
+    <div class="header-actions">
+        <button class="btn btn-ghost btn-sm">⬇ Export</button>
+        <button class="btn btn-primary btn-add-new" onclick="switchTab('permissions')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Invite User
+        </button>
+    </div>
+</div>
+
+<!-- ── Tab bar ── -->
+<div class="tab-bar" style="margin-bottom:18px">
+    <div class="tab active" id="tab-users-btn" onclick="switchTab('users')" style="cursor:pointer">
+        Users
+        <span style="display:inline-flex;align-items:center;justify-content:center;
+                     min-width:20px;padding:0 6px;height:18px;border-radius:999px;
+                     background:var(--primary);color:#fff;font-size:11px;font-weight:700;
+                     margin-left:6px;">@totalUsers</span>
+    </div>
+    <div class="tab" id="tab-perms-btn" onclick="switchTab('permissions')" style="cursor:pointer">
+        Permissions
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     USERS TAB VIEW
+══════════════════════════════════════════════ -->
+<div id="view-users">
+
+    <!-- ── Stat cards ── -->
+    <div class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:18px">
+        <div class="stat-card">
+            <div class="stat-label">Total Users</div>
+            <div class="stat-value">@totalUsers</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Administrators</div>
+            <div class="stat-value">@countAdmin</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Package Managers</div>
+            <div class="stat-value">@countPkgMgr</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Processors</div>
+            <div class="stat-value">@countProcessor</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Process Managers</div>
+            <div class="stat-value">@countProcMgr</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Viewers</div>
+            <div class="stat-value">@countViewer</div>
+        </div>
+    </div>
+
+    <!-- ── Users table panel ── -->
+    <div class="panel" style="margin-bottom:22px">
+        <div class="panel-header" style="flex-wrap:wrap;gap:10px">
+            <h2>All Users</h2>
+            <div class="panel-actions" style="flex:1;justify-content:flex-end;flex-wrap:wrap;gap:8px">
+                <form id="user-filter-form" method="get" style="display:contents">
+                    <input type="text" name="search" value="@Model.SearchQuery"
+                           placeholder="Search users..."
+                           onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('user-filter-form').submit();}"
+                           style="border:1px solid var(--border);border-radius:6px;
+                                  padding:7px 11px;font-size:12.5px;font-family:inherit;
+                                  color:var(--text);background:var(--panel);min-width:180px" />
+                    <button type="button" onclick="document.getElementById('user-filter-form').submit()"
+                            style="border:1px solid var(--border);border-radius:6px;
+                                   padding:7px 13px;font-size:12.5px;font-family:inherit;
+                                   color:var(--text);background:var(--panel);cursor:pointer">Search</button>
+
+                    <select name="role" onchange="document.getElementById('user-filter-form').submit()"
+                            style="border:1px solid var(--border);border-radius:6px;
+                                   padding:7px 11px;font-size:12.5px;font-family:inherit;
+                                   color:var(--text);background:var(--panel)">
+                        <option value="">All Roles</option>
+                        @foreach (var r in Model.AvailableRoles)
+                        {
+                            <option value="@r" selected="@(Model.RoleFilter == r ? "selected" : null)">@r</option>
+                        }
+                    </select>
+
+                    <select name="client" onchange="document.getElementById('user-filter-form').submit()"
+                            style="border:1px solid var(--border);border-radius:6px;
+                                   padding:7px 11px;font-size:12.5px;font-family:inherit;
+                                   color:var(--text);background:var(--panel)">
+                        <option value="">All Clients</option>
+                        @foreach (var c in Model.AvailableClients)
+                        {
+                            <option value="@c" selected="@(Model.ClientFilter == c ? "selected" : null)">@c</option>
+                        }
+                    </select>
+
+                    @if (!string.IsNullOrEmpty(Model.SearchQuery) || !string.IsNullOrEmpty(Model.RoleFilter))
+                    {
+                        <a asp-action="Index" class="btn btn-ghost btn-sm">Clear</a>
+                    }
+                </form>
+            </div>
+        </div>
+
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Roles and Clients</th>
+                        <th>Status</th>
+                        <th>Last Login</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var user in Model.Users)
+                {
+                    <tr>
+                        <!-- Name + Avatar -->
+                        <td>
+                            <div style="display:flex;align-items:center;gap:9px">
+                                <div class="user-avatar" style="width:30px;height:30px;font-size:11px;flex-shrink:0">
+                                    @user.Initials
+                                </div>
+                                <span style="font-weight:600;white-space:nowrap">@user.FullName</span>
+                            </div>
+                        </td>
+
+                        <!-- Email -->
+                        <td style="color:var(--text-muted);font-size:12.5px">@user.Email</td>
+
+                        <!-- Roles and Clients -->
+                        <td>
+                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                                <span class="role-chip @RoleClass(user.Role)">@RoleLabel(user.Role)</span>
+                                @if (!string.IsNullOrEmpty(user.ClientAccess))
+                                {
+                                    <span style="font-size:12px;color:var(--text-muted)">@user.ClientAccess</span>
+                                }
+                            </div>
+                        </td>
+
+                        <!-- Status -->
+                        <td>
+                            <span class="badge @(user.IsActive ? "success" : "inactive")">
+                                @(user.IsActive ? "Active" : "Inactive")
+                            </span>
+                        </td>
+
+                        <!-- Last Login -->
+                        <td style="color:var(--text-muted);font-size:12.5px;white-space:nowrap">
+                            @FmtLogin(user.LastActiveAt)
+                        </td>
+
+                        <!-- Edit -->
+                        <td style="text-align:right">
+                            <button type="button" class="btn-icon" title="Edit"
+                                onclick="openEdit(
+                                    @user.UserId,
+                                    '@Html.Raw(user.FullName.Replace("'", "\\'"))',
+                                    '@Html.Raw(user.Email.Replace("'", "\\'"))',
+                                    '@Html.Raw((user.Role ?? "").Replace("'", "\\'"))',
+                                    '@Html.Raw((user.ClientAccess ?? "").Replace("'", "\\'"))',
+                                    @(user.IsActive ? "true" : "false")
+                                )"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination footer -->
+        <div class="scale-note" style="display:flex;align-items:center;justify-content:space-between;padding:10px 18px">
+            <span>Showing @Model.Users.Count users</span>
+            <div style="display:flex;gap:6px">
+                <button class="btn btn-ghost btn-sm" disabled>← Prev</button>
+                <button class="btn btn-ghost btn-sm" disabled>Next →</button>
+            </div>
+        </div>
+    </div>
+
+</div><!-- /view-users -->
+
+<!-- ═══════════════════════════════════════════
+     PERMISSIONS TAB VIEW
+══════════════════════════════════════════════ -->
+<div id="view-permissions" style="display:none">
+
+    <!-- ── Add User panel (same visual design as Edit) ── -->
+    <div id="perm-invite">
+        <form asp-action="Add" asp-controller="Users" method="post" id="frm-add" novalidate>
+            @Html.AntiForgeryToken()
+
+            <!-- Hidden fields synced by chip/role JS -->
+            <input type="hidden" name="Role"         id="hInvRole"         value="" />
+            <input type="hidden" name="ClientAccess" id="hInvClientAccess" value="All" />
+
+            <!-- ── User card ── -->
+            <div class="perm-card">
+                <div class="uc-head">
+                    <div class="uc-avatar" style="font-size:22px">+</div>
+                    <div class="uc-meta">
+                        <h2>Add New User</h2>
+                        <p>Fill in the details below to create a new account</p>
+                    </div>
+                    <div class="uc-btns">
+                        <button type="button" onclick="switchTab('users')" class="btn btn-ghost btn-sm">Cancel</button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="submitAddForm()">Add User</button>
+                    </div>
+                </div>
+                <div class="uc-body">
+                    <!-- JS validation error banner -->
+                    <div id="inv-err-banner" style="display:none;background:#fef2f2;border:1px solid #fca5a5;
+                         color:#c0392b;padding:10px 14px;border-radius:6px;font-size:12.5px;margin-bottom:14px"></div>
+
+                    <div class="uc-fields">
+                        <div>
+                            <label class="fl">Full Name <span style="color:#c0392b">*</span></label>
+                            <input type="text" name="FullName" id="iFullName" class="fc"
+                                   placeholder="First Last" autocomplete="name" />
+                            <span class="inv-err" id="err-iFullName" style="color:#c0392b;font-size:11.5px;margin-top:3px;display:none"></span>
+                        </div>
+                        <div>
+                            <label class="fl">Email Address <span style="color:#c0392b">*</span></label>
+                            <input type="email" name="Email" id="iEmail" class="fc"
+                                   placeholder="user@company.com" autocomplete="email" />
+                            <span class="inv-err" id="err-iEmail" style="color:#c0392b;font-size:11.5px;margin-top:3px;display:none"></span>
+                        </div>
+                        <div><!-- spacer --></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Roles & Client Access ── -->
+            <div class="perm-card">
+                <div class="pp-head">
+                    <h3>Roles &amp; Client Access <span style="color:#c0392b">*</span></h3>
+                    <span class="pp-note">Select the role and client access for this user</span>
+                </div>
+                <div class="pp-body">
+                    <span class="inv-err" id="err-iRole" style="color:#c0392b;font-size:11.5px;margin-bottom:8px;display:none"></span>
+                    <div class="ra-row" id="inv-ra-0">
+                        <div class="ra-num">1</div>
+                        <div class="ra-fields">
+                            <div class="ra-top">
+                                <select class="ra-sel" id="iRoleSel" onchange="onInvRoleChange(this.value)">
+                                    <option value="">— Select role —</option>
+                                    @foreach (var r in Model.AvailableRoles)
+                                    {
+                                        <option value="@r">@RoleLabel(r)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="cl-chips">
+                                <label class="cl-chip on" id="inv-chip-all">
+                                    <input type="checkbox" checked onchange="onInvAllClients(this)" /> All clients
+                                </label>
+                                @foreach (var c in Model.AvailableClients)
+                                {
+                                    <label class="cl-chip">
+                                        <input type="checkbox" value="@c" onchange="onInvClient()" /> @c
+                                    </label>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Capability matrix ── -->
+            <div class="perm-card">
+                <div class="pp-head">
+                    <h3>What each role can do</h3>
+                </div>
+                <div class="cap-wrap">
+                    <table class="cap-tbl" id="inv-cap-tbl">
+                        <thead>
+                            <tr>
+                                <th>Capability</th>
+                                <th data-col="Admin Administrator">Administrator</th>
+                                <th data-col="PackageManager">Pkg Manager</th>
+                                <th data-col="Processor">Processor</th>
+                                <th data-col="ProcessManager">Process Mgr</th>
+                                <th data-col="Viewer">Viewer</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Manage Users</td>
+                                <td class="ck">✓</td><td>—</td><td>—</td><td>—</td><td>—</td>
+                            </tr>
+                            <tr>
+                                <td>Package Config</td>
+                                <td class="ck">✓</td><td class="ck">✓</td><td>—</td>
+                                <td>—</td><td class="vo">View only</td>
+                            </tr>
+                            <tr>
+                                <td>Upload Files</td>
+                                <td class="ck">✓</td><td class="ck">✓</td><td class="ck">✓</td>
+                                <td>—</td><td>—</td>
+                            </tr>
+                            <tr>
+                                <td>Process Files</td>
+                                <td class="ck">✓</td><td class="ck">✓</td><td class="ck">✓</td>
+                                <td class="ck">✓</td><td>—</td>
+                            </tr>
+                            <tr>
+                                <td>Approve / Reject</td>
+                                <td class="ck">✓</td><td>—</td><td>—</td>
+                                <td class="ck">✓</td><td>—</td>
+                            </tr>
+                            <tr>
+                                <td>View Reports</td>
+                                <td class="ck">✓</td><td class="ck">✓</td><td class="ck">✓</td>
+                                <td class="ck">✓</td><td class="ck">✓</td>
+                            </tr>
+                            <tr>
+                                <td>Manage Clients</td>
+                                <td class="ck">✓</td><td>—</td><td>—</td><td>—</td><td>—</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ── Set Password (required for new user) ── -->
+            <div class="perm-card">
+                <div class="pp-head">
+                    <h3>Set Password <span style="color:#c0392b">*</span></h3>
+                </div>
+                <div class="pp-body">
+                    <p class="section-hint">Password must be at least 8 characters.</p>
+                    <div class="pwd-row">
+                        <div>
+                            <label class="fl">Password <span style="color:#c0392b">*</span></label>
+                            <div class="ie">
+                                <input type="password" name="Password" id="iPwd" class="fc"
+                                       autocomplete="new-password" placeholder="Min. 8 characters" />
+                                <button type="button" class="ie-btn" onclick="togglePwd('iPwd','iEye1')">
+                                    <svg id="iEye1" width="15" height="15" viewBox="0 0 24 24"
+                                         fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                        <circle cx="12" cy="12" r="3"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <span class="inv-err" id="err-iPwd" style="color:#c0392b;font-size:11.5px;margin-top:3px;display:none"></span>
+                        </div>
+                        <div>
+                            <label class="fl">Confirm Password <span style="color:#c0392b">*</span></label>
+                            <div class="ie">
+                                <input type="password" name="ConfirmPassword" id="iCpwd" class="fc"
+                                       autocomplete="new-password" placeholder="Repeat password" />
+                                <button type="button" class="ie-btn" onclick="togglePwd('iCpwd','iEye2')">
+                                    <svg id="iEye2" width="15" height="15" viewBox="0 0 24 24"
+                                         fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                        <circle cx="12" cy="12" r="3"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <span class="inv-err" id="err-iCpwd" style="color:#c0392b;font-size:11.5px;margin-top:3px;display:none"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </form>
+    </div><!-- /perm-invite -->
+
+    <!-- ── Edit panel (full functionality) ── -->
+    <div id="perm-edit" style="display:none">
+
+        <form asp-action="Edit" asp-controller="Users" method="post" id="frm-edit">
+            @Html.AntiForgeryToken()
+
+            <!-- Hidden fields synced by JS -->
+            <input type="hidden" name="UserId"       id="eUserId" />
+            <input type="hidden" name="Email"        id="eEmailHidden" />
+            <input type="hidden" name="Role"         id="hRole" />
+            <input type="hidden" name="ClientAccess" id="hClientAccess" />
+            <input type="hidden" name="IsActive"     id="hIsActive" />
+
+            <!-- ── User card ── -->
+            <div class="perm-card">
+                <div class="uc-head">
+                    <div class="uc-avatar" id="eAvatar"></div>
+                    <div class="uc-meta">
+                        <h2 id="eHeaderName"></h2>
+                        <p id="eHeaderEmail"></p>
+                    </div>
+                    <div class="uc-btns">
+                        <button type="button" onclick="switchTab('users')" class="btn btn-ghost btn-sm">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+                    </div>
+                </div>
+                <div class="uc-body">
+                    <div class="uc-fields">
+                        <div>
+                            <label class="fl">Full Name</label>
+                            <input type="text" name="FullName" id="eFullName" class="fc" autocomplete="name" />
+                        </div>
+                        <div>
+                            <label class="fl">Email Address</label>
+                            <input type="email" id="eEmailDisplay" class="fc" disabled />
+                            <small style="color:var(--text-muted,#6b7684);font-size:11.5px">
+                                Email cannot be changed after account creation.
+                            </small>
+                        </div>
+                        <div>
+                            <label class="fl">Status</label>
+                            <select class="fc" id="eStatusSel"
+                                    onchange="document.getElementById('hIsActive').value =
+                                              (this.value === 'active') ? 'true' : 'false'">
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Roles & Client Access ── -->
+            <div class="perm-card">
+                <div class="pp-head">
+                    <h3>Roles &amp; Client Access</h3>
+                    <span class="pp-note">Each role can be added once</span>
+                </div>
+                <div class="pp-body">
+                    <div id="ra-list">
+                        <!-- Row 1 — pre-populated via openEdit() JS -->
+                        <div class="ra-row" id="ra-0">
+                            <div class="ra-num">1</div>
+                            <div class="ra-fields">
+                                <div class="ra-top">
+                                    <select class="ra-sel" onchange="onRoleChange(0, this.value)">
+                                        <option value="">— Select role —</option>
+                                        @foreach (var r in Model.AvailableRoles)
+                                        {
+                                            <option value="@r">@RoleLabel(r)</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="cl-chips">
+                                    <label class="cl-chip" id="chip-all-0">
+                                        <input type="checkbox" onchange="onAllClients(0, this)" /> All clients
+                                    </label>
+                                    @foreach (var c in Model.AvailableClients)
+                                    {
+                                        <label class="cl-chip">
+                                            <input type="checkbox" value="@c" onchange="onClient(0)" /> @c
+                                        </label>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                 @*    <button type="button" class="btn-add-role" onclick="addRoleRow()">
+                        + Add Role
+                    </button> *@
+                </div>
+            </div>
+
+            <!-- ── Capability matrix ── -->
+            <div class="perm-card">
+                <div class="pp-head">
+                    <h3>What each role can do</h3>
+                </div>
+                <div class="cap-wrap">
+                    <table class="cap-tbl" id="cap-tbl">
+                        <thead>
+                            <tr>
+                                <th>Capability</th>
+                                <th data-col="Admin Administrator">Administrator</th>
+                                <th data-col="PackageManager">Pkg Manager</th>
+                                <th data-col="Processor">Processor</th>
+                                <th data-col="ProcessManager">Process Mgr</th>
+                                <th data-col="Viewer">Viewer</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Manage Users</td>
+                                <td class="ck">✓</td><td>—</td><td>—</td><td>—</td><td>—</td>
+                            </tr>
+                            <tr>
+                                <td>Package Config</td>
+                                <td class="ck">✓</td><td class="ck">✓</td><td>—</td>
+                                <td>—</td><td class="vo">View only</td>
+                            </tr>
+                            <tr>
+                                <td>Upload Files</td>
+                                <td class="ck">✓</td><td class="ck">✓</td><td class="ck">✓</td>
+                                <td>—</td><td>—</td>
+                            </tr>
+                            <tr>
+                                <td>Process Files</td>
+                                <td class="ck">✓</td><td class="ck">✓</td><td class="ck">✓</td>
+                                <td class="ck">✓</td><td>—</td>
+                            </tr>
+                            <tr>
+                                <td>Approve / Reject</td>
+                                <td class="ck">✓</td><td>—</td><td>—</td>
+                                <td class="ck">✓</td><td>—</td>
+                            </tr>
+                            <tr>
+                                <td>View Reports</td>
+                                <td class="ck">✓</td><td class="ck">✓</td><td class="ck">✓</td>
+                                <td class="ck">✓</td><td class="ck">✓</td>
+                            </tr>
+                            <tr>
+                                <td>Manage Clients</td>
+                                <td class="ck">✓</td><td>—</td><td>—</td><td>—</td><td>—</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ── Change Password (optional) ── -->
+            <div class="perm-card">
+                <div class="pp-head">
+                    <h3>
+                        Change Password
+                        <span class="opt-tag">Optional</span>
+                    </h3>
+                </div>
+                <div class="pp-body">
+                    <p class="section-hint">Leave both fields blank to keep the current password.</p>
+                    <div class="pwd-row">
+                        <div>
+                            <label class="fl">New Password</label>
+                            <div class="ie">
+                                <input type="password" name="NewPassword" id="ePwd" class="fc"
+                                       autocomplete="new-password"
+                                       placeholder="New password (min. 8 chars)" />
+                                <button type="button" class="ie-btn" onclick="togglePwd('ePwd','eEye1')">
+                                    <svg id="eEye1" width="15" height="15" viewBox="0 0 24 24"
+                                         fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                        <circle cx="12" cy="12" r="3"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="fl">Confirm New Password</label>
+                            <div class="ie">
+                                <input type="password" name="ConfirmNewPassword" id="eCpwd" class="fc"
+                                       autocomplete="new-password"
+                                       placeholder="Repeat new password" />
+                                <button type="button" class="ie-btn" onclick="togglePwd('eCpwd','eEye2')">
+                                    <svg id="eEye2" width="15" height="15" viewBox="0 0 24 24"
+                                         fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                        <circle cx="12" cy="12" r="3"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </form>
+
+    </div><!-- /perm-edit -->
+
+</div><!-- /view-permissions -->
+
+<!-- ── Tab switching & Edit JS ── -->
+<script>
+(function () {
+    /* ── availRoles / availClients for dynamic row add ── */
+    var availRoles   = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                            Model.AvailableRoles.Select(r => new {
+                                val = r,
+                                lbl = r switch {
+                                    "Admin" or "Administrator" => "Administrator",
+                                    "PackageManager"  => "Package Manager",
+                                    "Processor"       => "Processor",
+                                    "ProcessManager"  => "Process Manager",
+                                    "Viewer"          => "Viewer",
+                                    _                 => r
+                                }
+                            })));
+    var availClients = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AvailableClients));
+
+    /* ── Tab switching ── */
+    function switchTab(tab) {
+        var isPerms = tab === 'permissions';
+        document.getElementById('view-users').style.display       = isPerms ? 'none' : '';
+        document.getElementById('view-permissions').style.display = isPerms ? ''     : 'none';
+        document.getElementById('tab-users-btn').classList.toggle('active', !isPerms);
+        document.getElementById('tab-perms-btn').classList.toggle('active',  isPerms);
+        if (!isPerms) {
+            document.getElementById('perm-invite').style.display = '';
+            document.getElementById('perm-edit').style.display   = 'none';
+            document.getElementById('tab-perms-btn').textContent = 'Permissions';
+        }
+    }
+
+    /* ── Open edit panel for a user ── */
+    function openEdit(userId, fullName, email, role, clientAccess, isActive) {
+        // Hidden fields
+        document.getElementById('eUserId').value      = userId;
+        document.getElementById('eEmailHidden').value = email;
+
+        // Visible fields
+        document.getElementById('eFullName').value     = fullName;
+        document.getElementById('eEmailDisplay').value = email;
+
+        // Avatar initials
+        var initials = fullName.split(' ').filter(Boolean).slice(0, 2)
+                               .map(function(w){ return w[0].toUpperCase(); }).join('');
+        document.getElementById('eAvatar').textContent      = initials;
+        document.getElementById('eHeaderName').textContent  = fullName;
+        document.getElementById('eHeaderEmail').textContent = email;
+
+        // Status
+        document.getElementById('eStatusSel').value = isActive ? 'active' : 'inactive';
+        document.getElementById('hIsActive').value  = isActive ? 'true'   : 'false';
+
+        // Role select (row 0)
+        var roleSel = document.querySelector('#ra-0 .ra-sel');
+        if (roleSel) {
+            roleSel.value = role;
+            document.getElementById('hRole').value = role;
+            highlightCol(role);
+        }
+
+        // Client chips
+        var allClients = !clientAccess || clientAccess === '' || clientAccess === 'All';
+        var selClients = allClients ? [] : clientAccess.split(',').map(function(s){ return s.trim().toLowerCase(); });
+
+        var allChipCb = document.querySelector('#chip-all-0 input');
+        if (allChipCb) {
+            allChipCb.checked = allClients;
+            allChipCb.closest('.cl-chip').classList.toggle('on', allClients);
+        }
+        document.querySelectorAll('#ra-0 .cl-chips .cl-chip input[type="checkbox"]').forEach(function(cb) {
+            if (cb === allChipCb) return;
+            var on = allClients || selClients.indexOf((cb.value || '').trim().toLowerCase()) !== -1;
+            cb.checked = on;
+            cb.closest('.cl-chip').classList.toggle('on', on);
+        });
+        document.getElementById('hClientAccess').value = clientAccess || 'All';
+
+        // Clear password fields
+        document.getElementById('ePwd').value  = '';
+        document.getElementById('eCpwd').value = '';
+
+        // Show edit panel
+        document.getElementById('perm-invite').style.display = 'none';
+        document.getElementById('perm-edit').style.display   = '';
+        document.getElementById('view-users').style.display       = 'none';
+        document.getElementById('view-permissions').style.display = '';
+        document.getElementById('tab-users-btn').classList.remove('active');
+        document.getElementById('tab-perms-btn').classList.add('active');
+        document.getElementById('tab-perms-btn').textContent = 'Permissions · ' + fullName;
+    }
+
+    /* ── Role change handler ── */
+    function onRoleChange(rowIdx, val) {
+        if (rowIdx === 0) {
+            document.getElementById('hRole').value = val;
+            highlightCol(val);
+        }
+    }
+
+    /* ── All-clients chip toggle ── */
+    function onAllClients(rowIdx, cb) {
+        var row = document.getElementById('ra-' + rowIdx);
+        row.querySelectorAll('.cl-chip input[type="checkbox"]').forEach(function(c) {
+            c.checked = cb.checked;
+            c.closest('.cl-chip').classList.toggle('on', cb.checked);
+        });
+        if (rowIdx === 0)
+            document.getElementById('hClientAccess').value = cb.checked ? 'All' : '';
+    }
+
+    /* ── Individual client chip toggle ── */
+    function onClient(rowIdx) {
+        if (rowIdx !== 0) return;
+        var row    = document.getElementById('ra-0');
+        var allCb  = row.querySelector('#chip-all-0 input');
+        var clients = [];
+        row.querySelectorAll('.cl-chips .cl-chip input').forEach(function(c) {
+            if (c === allCb) return;
+            if (c.checked) clients.push(c.value);
+        });
+        if (allCb) { allCb.checked = false; allCb.closest('.cl-chip').classList.remove('on'); }
+        document.getElementById('hClientAccess').value = clients.join(',');
+    }
+
+    /* ── Save: rebuild hidden ClientAccess from the ticked boxes so the saved value always equals what is shown ── */
+    (function () {
+        var f = document.getElementById('frm-edit');
+        if (!f) return;
+        f.addEventListener('submit', function () {
+            var row = document.getElementById('ra-0');
+            if (!row) return;
+            var allCb = row.querySelector('#chip-all-0 input');
+            var picked = [];
+            row.querySelectorAll('.cl-chips .cl-chip input').forEach(function (c) {
+                if (c !== allCb && c.checked) picked.push(c.value);
+            });
+            document.getElementById('hClientAccess').value =
+                (allCb && allCb.checked) ? 'All' : picked.join(',');
+        });
+    })();
+
+    /* ── Keep chip UI in sync with checkbox state ── */
+    document.addEventListener('change', function(e) {
+        if (e.target.type === 'checkbox' && e.target.closest && e.target.closest('.cl-chip'))
+            e.target.closest('.cl-chip').classList.toggle('on', e.target.checked);
+    });
+
+    /* ── Highlight capability column for selected role ── */
+    function highlightCol(role) {
+        document.querySelectorAll('#cap-tbl th, #cap-tbl td').forEach(function(el) {
+            el.classList.remove('hi');
+        });
+        if (!role) return;
+        document.querySelectorAll('#cap-tbl thead th').forEach(function(th, idx) {
+            var cols = (th.dataset.col || '').split(' ');
+            if (cols.indexOf(role) !== -1) {
+                document.querySelectorAll('#cap-tbl tr').forEach(function(tr) {
+                    if (tr.cells[idx]) tr.cells[idx].classList.add('hi');
+                });
+            }
+        });
+    }
+
+    /* ── Add extra role row ── */
+    var raCount = 1;
+    function addRoleRow() {
+        raCount++;
+        var n    = raCount;
+        var opts = availRoles.map(function(r) {
+            return '<option value="' + r.val + '">' + r.lbl + '</option>';
+        }).join('');
+        var chips = availClients.map(function(c) {
+            return '<label class="cl-chip"><input type="checkbox" value="' + c + '" />' + c + '</label>';
+        }).join('');
+        var div = document.createElement('div');
+        div.className = 'ra-row';
+        div.id = 'ra-' + (n - 1);
+        div.innerHTML =
+            '<div class="ra-num">' + n + '</div>' +
+            '<div class="ra-fields">' +
+              '<div class="ra-top">' +
+                '<select class="ra-sel"><option value="">— Select role —</option>' + opts + '</select>' +
+                '<button type="button" class="ra-del" onclick="removeRow(this)" title="Remove">' +
+                  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+                  '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+                '</button>' +
+              '</div>' +
+              '<div class="cl-chips">' +
+                '<label class="cl-chip"><input type="checkbox" /> All clients</label>' +
+                chips +
+              '</div>' +
+            '</div>';
+        document.getElementById('ra-list').appendChild(div);
+    }
+
+    function removeRow(btn) { btn.closest('.ra-row').remove(); }
+
+    /* ── Password show/hide toggle ── */
+    function togglePwd(inputId, eyeId) {
+        var i  = document.getElementById(inputId);
+        var ev = document.getElementById(eyeId);
+        var show = i.type === 'password';
+        i.type = show ? 'text' : 'password';
+        ev.style.opacity = show ? '0.4' : '1';
+    }
+
+    /* ── Invite panel: role change ── */
+    function onInvRoleChange(val) {
+        document.getElementById('hInvRole').value = val;
+        highlightInvCol(val);
+    }
+
+    /* ── Invite panel: all-clients chip ── */
+    function onInvAllClients(cb) {
+        var row = document.getElementById('inv-ra-0');
+        row.querySelectorAll('.cl-chip input[type="checkbox"]').forEach(function(c) {
+            c.checked = cb.checked;
+            c.closest('.cl-chip').classList.toggle('on', cb.checked);
+        });
+        document.getElementById('hInvClientAccess').value = cb.checked ? 'All' : '';
+    }
+
+    /* ── Invite panel: individual client chip ── */
+    function onInvClient() {
+        var row   = document.getElementById('inv-ra-0');
+        var allCb = row.querySelector('#inv-chip-all input');
+        var clients = [];
+        row.querySelectorAll('.cl-chips .cl-chip input').forEach(function(c) {
+            if (c === allCb) return;
+            if (c.checked) clients.push(c.value);
+        });
+        if (allCb) { allCb.checked = false; allCb.closest('.cl-chip').classList.remove('on'); }
+        document.getElementById('hInvClientAccess').value = clients.join(',');
+    }
+
+    /* ── Invite panel: highlight capability column ── */
+    function highlightInvCol(role) {
+        document.querySelectorAll('#inv-cap-tbl th, #inv-cap-tbl td').forEach(function(el) {
+            el.classList.remove('hi');
+        });
+        if (!role) return;
+        document.querySelectorAll('#inv-cap-tbl thead th').forEach(function(th, idx) {
+            var cols = (th.dataset.col || '').split(' ');
+            if (cols.indexOf(role) !== -1) {
+                document.querySelectorAll('#inv-cap-tbl tr').forEach(function(tr) {
+                    if (tr.cells[idx]) tr.cells[idx].classList.add('hi');
+                });
+            }
+        });
+    }
+
+    /* ── Add User form: client-side validation ── */
+    function submitAddForm() {
+        // Clear previous errors
+        document.querySelectorAll('#perm-invite .inv-err').forEach(function(el) {
+            el.style.display = 'none';
+            el.textContent   = '';
+        });
+        document.getElementById('inv-err-banner').style.display = 'none';
+
+        var errors  = [];
+        var isValid = true;
+
+        function showFieldErr(id, msg) {
+            var el = document.getElementById(id);
+            if (el) { el.textContent = msg; el.style.display = 'block'; }
+            isValid = false;
+            errors.push(msg);
+        }
+
+        /* Full Name */
+        var fullName = (document.getElementById('iFullName').value || '').trim();
+        if (!fullName) {
+            showFieldErr('err-iFullName', 'Full name is required.');
+        } else if (fullName.length < 2) {
+            showFieldErr('err-iFullName', 'Name must be at least 2 characters.');
+        }
+
+        /* Email */
+        var email = (document.getElementById('iEmail').value || '').trim();
+        var emailRe = /^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/;
+        if (!email) {
+            showFieldErr('err-iEmail', 'Email address is required.');
+        } else if (!emailRe.test(email)) {
+            showFieldErr('err-iEmail', 'Please enter a valid email address.');
+        }
+
+        /* Role */
+        var role = document.getElementById('hInvRole').value || '';
+        if (!role) {
+            var roleSel = document.getElementById('iRoleSel');
+            if (roleSel) role = roleSel.value;
+        }
+        if (!role) {
+            showFieldErr('err-iRole', 'Please select a role.');
+        }
+
+        /* Password */
+        var pwd  = document.getElementById('iPwd').value  || '';
+        var cpwd = document.getElementById('iCpwd').value || '';
+        if (!pwd) {
+            showFieldErr('err-iPwd', 'Password is required.');
+        } else if (pwd.length < 8) {
+            showFieldErr('err-iPwd', 'Password must be at least 8 characters.');
+        }
+        if (!cpwd) {
+            showFieldErr('err-iCpwd', 'Please confirm your password.');
+        } else if (pwd && cpwd && pwd !== cpwd) {
+            showFieldErr('err-iCpwd', 'Passwords do not match.');
+        }
+
+        if (!isValid) {
+            var banner = document.getElementById('inv-err-banner');
+            banner.textContent  = 'Please fix the errors below before submitting.';
+            banner.style.display = 'block';
+            banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            return;
+        }
+
+        document.getElementById('frm-add').submit();
+    }
+
+    /* ── Expose globals ── */
+    window.switchTab       = switchTab;
+    window.openEdit        = openEdit;
+    window.submitAddForm   = submitAddForm;
+    window.onInvRoleChange = onInvRoleChange;
+    window.onInvAllClients = onInvAllClients;
+    window.onInvClient     = onInvClient;
+    window.onRoleChange    = onRoleChange;
+    window.onAllClients  = onAllClients;
+    window.onClient      = onClient;
+    window.addRoleRow    = addRoleRow;
+    window.removeRow     = removeRow;
+    window.togglePwd     = togglePwd;
+
+    /* ── Auto-switch to Permissions if returning with invite form errors ── */
+    var hasInviteErrors = @Html.Raw(hasInviteErrors ? "true" : "false");
+    if (hasInviteErrors) { switchTab('permissions'); }
+})();
+</script>
+
+<partial name="_ClientPicker" />

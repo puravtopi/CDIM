@@ -1,0 +1,1677 @@
+@model PackageConfigDetailViewModel
+@{
+    ViewData["Title"] = "Edit Package";
+    var pickupDays = (Model.PickupDays ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(d => d.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    string FormatTime(TimeSpan? ts) {
+        if (ts == null) return "";
+        var dt = DateTime.Today.Add(ts.Value);
+        return dt.ToString("hh:mm tt");
+    }
+}
+
+<style>
+/* ══════════════════════════════════════════════════
+   PKG-EDIT — form content area only
+   ══════════════════════════════════════════════════ */
+
+/* ── Breadcrumb ──────────────────────────────────── */
+.pe-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+}
+.pe-breadcrumb a {
+    color: var(--text-muted);
+    text-decoration: none;
+}
+.pe-breadcrumb a:hover { color: var(--primary); }
+.pe-breadcrumb .sep { opacity: .5; }
+
+/* ── Page header ─────────────────────────────────── */
+.pe-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+.pe-title {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0 0 4px;
+    line-height: 1.2;
+}
+.pe-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.pe-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+}
+.pe-badge-active {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #dcfce7;
+    color: #15803d;
+    border: 1px solid #bbf7d0;
+}
+.pe-badge-active::before {
+    content: '';
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+}
+
+/* ── Status bar ──────────────────────────────────── */
+.pe-status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    padding: 10px 0 14px;
+    font-size: 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 0;
+}
+.pe-status-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+.pe-status-item.ok   { color: #15803d; }
+.pe-status-item.warn { color: #d97706; }
+.pe-status-item .ico { font-size: 13px; font-weight: 700; }
+
+/* ── Tab nav ─────────────────────────────────────── */
+.pe-tabs {
+    display: flex;
+    gap: 6px;
+    border-bottom: 2px solid var(--border);
+    margin-bottom: 24px;
+    overflow: visible;      /* no scrollbar on the tab bar */
+    flex-wrap: wrap;
+    padding: 0 6px;
+}
+.pe-tab {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 15px 14px 13px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    white-space: nowrap;
+    transition: color .15s, border-color .15s;
+    text-decoration: none;
+}
+.pe-tab:hover { color: var(--text); }
+.pe-tab.active {
+    color: var(--primary, #12364a);
+    border-bottom-color: var(--primary, #12364a);
+    font-weight: 600;
+}
+/* status icon in front of each step */
+.pe-tab .tab-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+.pe-tab .tab-num.ok   { background: #1fa463; }
+.pe-tab .tab-num.ok::after   { content: '✓'; }
+.pe-tab .tab-num.warn { background: #b7791f; }
+.pe-tab .tab-num.warn::after { content: '!'; }
+.pe-tab .tab-num.off  { background: transparent; border: 2px solid var(--border); }
+
+/* ── Section cards ───────────────────────────────── */
+.pe-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 18px;
+    overflow: hidden;
+}
+.pe-card-head {
+    padding: 14px 20px 10px;
+    border-bottom: 1px solid var(--border);
+}
+.pe-card-head h3 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0 0 2px;
+}
+.pe-card-head p {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin: 0;
+}
+.pe-card-body { padding: 18px 20px; }
+
+/* ── Two-column card row ─────────────────────────── */
+.pe-two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-bottom: 18px;
+}
+@@media (max-width: 700px) { .pe-two-col { grid-template-columns: 1fr; } }
+
+/* ── Form grid ───────────────────────────────────── */
+.pe-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+}
+.pe-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+}
+.pe-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+}
+@@media (max-width: 800px) { .pe-grid-4 { grid-template-columns: repeat(2,1fr); } }
+@@media (max-width: 600px) { .pe-grid-4, .pe-grid-3, .pe-grid-2 { grid-template-columns: 1fr; } }
+
+/* ── Field ───────────────────────────────────────── */
+.pe-field { display: flex; flex-direction: column; gap: 5px; }
+.pe-field label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: none;
+    letter-spacing: 0;
+}
+.pe-field label .lbl-note {
+    font-weight: 400;
+    color: #9ca3af;
+    margin-left: 4px;
+}
+.pe-field input[type="text"],
+.pe-field input[type="number"],
+.pe-field input[type="date"],
+.pe-field input[type="time"],
+.pe-field input[type="email"],
+.pe-field select {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    font-size: 13px;
+    background: var(--surface, #fff);
+    color: var(--text);
+    width: 100%;
+    box-sizing: border-box;
+}
+.pe-field input:focus,
+.pe-field select:focus {
+    outline: none;
+    border-color: var(--primary, #3b82f6);
+    box-shadow: 0 0 0 2px rgba(59,130,246,.12);
+}
+.pe-field .input-with-btn {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.pe-field .input-with-btn input { flex: 1; }
+
+/* ── Inline note ─────────────────────────────────── */
+.pe-note {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 10px;
+}
+.pe-note a { color: var(--primary); }
+
+/* ── Toggle switch ───────────────────────────────── */
+.pe-toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+}
+.pe-toggle-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.pe-toggle-wrap label {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.pe-sw {
+    position: relative;
+    display: inline-block;
+    width: 36px; height: 20px;
+    flex-shrink: 0;
+}
+.pe-sw input { opacity: 0; width: 0; height: 0; }
+.pe-sw .slider {
+    position: absolute;
+    inset: 0;
+    background: #d1d5db;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: background .2s;
+}
+.pe-sw .slider::before {
+    content: '';
+    position: absolute;
+    left: 3px; top: 3px;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform .2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,.2);
+}
+.pe-sw input:checked + .slider { background: #22c55e; }
+.pe-sw input:checked + .slider::before { transform: translateX(16px); }
+
+/* ── Day picker ──────────────────────────────────── */
+.pe-days {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.pe-day-btn {
+    padding: 6px 12px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface, #fff);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+    user-select: none;
+}
+.pe-day-btn.selected,
+.pe-day-btn:hover {
+    background: #1e293b;
+    color: #fff;
+    border-color: #1e293b;
+}
+.pe-day-hidden { display: none; }
+
+/* ── SFTP header row ─────────────────────────────── */
+.pe-sftp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.pe-sftp-status-warn {
+    font-size: 12px;
+    font-weight: 600;
+    color: #d97706;
+}
+.pe-sftp-test-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 14px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface, #fff);
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+    font-weight: 500;
+}
+.pe-sftp-test-btn:hover { background: var(--border); }
+
+/* ── Next button bar ─────────────────────────────── */
+.pe-next-bar {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 10px;
+}
+.pe-btn-next {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 22px;
+    border-radius: 8px;
+    background: #1e293b;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+}
+.pe-btn-next:hover { background: #0f172a; }
+
+/* ── Info banner ─────────────────────────────────── */
+.pe-info-banner {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: #1e40af;
+    margin-bottom: 18px;
+    display: flex;
+    gap: 8px;
+}
+@@media (prefers-color-scheme: dark) {
+    .pe-info-banner { background: #1e3a5f22; border-color: #2563eb55; color: #93c5fd; }
+}
+
+/* ── Next pickups ────────────────────────────────── */
+.pe-next-pickups {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 10px;
+}
+.pe-next-pickups strong { color: #d97706; }
+</style>
+
+@* ── Breadcrumb ─────────────────────────────────────────────── *@
+<div class="pe-breadcrumb">
+    <a asp-controller="PackageConfig" asp-action="List">← Packages</a>
+    <span class="sep">·</span>
+    <span>Edit Package</span>
+</div>
+
+@* ── Page header ────────────────────────────────────────────── *@
+<div class="pe-header">
+    <div>
+        <h1 class="pe-title">@Model.ClientName · @Model.PackageName</h1>
+        <div class="pe-meta">
+            Package configuration · version @Model.ConfigVersion
+            @if (Model.LastChangedAt.HasValue)
+            {
+                <span> · last changed @Model.LastChangedAt.Value.ToString("MMM d, yyyy")</span>
+            }
+            @if (!string.IsNullOrEmpty(Model.LastChangedBy))
+            {
+                <span> by @Model.LastChangedBy</span>
+            }
+            · every change is logged in Change History
+        </div>
+    </div>
+    <div class="pe-actions">
+        @if (Model.IsActive)
+        {
+            <span class="pe-badge-active">Active</span>
+        }
+        <a asp-controller="PackageConfig" asp-action="List" class="btn btn-ghost btn-sm">Cancel</a>
+        <button type="submit" form="pkg-edit-form" class="btn btn-primary btn-sm">💾 Save Changes</button>
+    </div>
+</div>
+
+@* ── Status bar ──────────────────────────────────────────────── *@
+<div class="cfg-check">
+    <span class="pe-status-item ok">
+        <span class="ico">✓</span> @Model.SourceColumnCount source columns
+    </span>
+    <span class="pe-status-item @(Model.UnattachedRuleCount == 0 ? "ok" : "warn")">
+        <span class="ico">@(Model.UnattachedRuleCount == 0 ? "✓" : "⚠")</span>
+        @(Model.CriticalRuleCount + Model.WarningRuleCount) rules
+        (@Model.CriticalRuleCount critical, @Model.WarningRuleCount warning),
+        @(Model.UnattachedRuleCount == 0 ? "all attached" : Model.UnattachedRuleCount + " not attached")
+    </span>
+    <span class="pe-status-item ok">
+        <span class="ico">✓</span> @Model.OutputColumnCount output columns mapped
+    </span>
+    @if (!Model.SftpTestedAt.HasValue)
+    {
+        <span class="pe-status-item warn">
+            <span class="ico">⚠</span> SFTP connection not tested since the last change
+        </span>
+    }
+    else
+    {
+        <span class="pe-status-item ok">
+            <span class="ico">✓</span> SFTP tested @Model.SftpTestedAt.Value.ToString("MMM d")
+        </span>
+    }
+    @if (Model.TestRunPassed)
+    {
+        <span class="pe-status-item ok">
+            <span class="ico">✓</span> Test run matches the hand-scrubbed file
+            (<a asp-action="Client" asp-route-clientPackageId="@Model.ClientPackageId">see Test Run</a>)
+        </span>
+    }
+</div>
+
+@* ── Tab nav ─────────────────────────────────────────────────── *@
+@{
+    int ruleTotal = Model.CriticalRuleCount + Model.WarningRuleCount;
+    string iconPkg  = Model.SftpTestedAt.HasValue ? "ok" : "warn";
+    string iconSrc  = Model.SourceColumnCount > 0 ? "ok" : "off";
+    string iconRule = ruleTotal == 0 ? "off" : (Model.UnattachedRuleCount > 0 ? "warn" : "ok");
+    string iconOut  = Model.OutputColumnCount > 0 ? "ok" : "off";
+    string iconTest = Model.TestRunPassed ? "ok" : "off";
+}
+<div class="pe-tabs" style="margin-top:0">
+    <span class="pe-tab active" data-petab="pkg-settings">
+        <span class="tab-num @iconPkg"></span>1 · Package Settings
+    </span>
+    <span class="pe-tab" data-petab="src-cols" id="tab-src-btn" onclick="openSrcTab()" style="cursor:pointer">
+        <span class="tab-num @iconSrc"></span>2 · Source Columns
+    </span>
+    <span class="pe-tab" data-petab="vr" id="tab-vr-btn" onclick="openVrTab()" style="cursor:pointer">
+        <span class="tab-num @iconRule"></span>3 · Validation Rules
+    </span>
+    <span class="pe-tab" data-petab="out" id="tab-out-btn" onclick="openOutTab()" style="cursor:pointer">
+        <span class="tab-num @iconOut"></span>4 · Output &amp; Mapping
+    </span>
+    <a asp-controller="TestRun" asp-action="Index"
+       asp-route-clientPackageId="@Model.ClientPackageId"
+       class="pe-tab">
+        <span class="tab-num @iconTest"></span>5 · Test Run
+    </a>
+    <span class="pe-tab" data-petab="change-history" id="tab-hist-btn">Change History</span>
+</div>
+
+@* ── FORM ────────────────────────────────────────────────────── *@
+<form id="pkg-edit-form" asp-action="Save" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="ClientPackageId" />
+    <input type="hidden" asp-for="ClientName" />
+
+    @* ── Package Details card ────────────────────────────────── *@
+    <div class="pe-card">
+        <div class="pe-card-head">
+            <h3>Package Details</h3>
+            <p>One client can have several packages, one per file feed</p>
+        </div>
+        <div class="pe-card-body">
+            <div class="pe-grid-4">
+                <div class="pe-field">
+                    <label>Client</label>
+                    <select asp-for="ClientId" required>
+                        <option value="">Select client…</option>
+                        @foreach (var o in (ViewBag.ClientOptions as List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>) ?? new List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>())
+                        {
+                            <option value="@o.Value" selected="@(o.Value == Model.ClientId.ToString())">@o.Text</option>
+                        }
+                    </select>
+                    <span asp-validation-for="ClientId" class="text-danger" style="font-size:12px"></span>
+                </div>
+                <div class="pe-field">
+                    <label>Package Name</label>
+                    <input asp-for="PackageName" type="text" placeholder="e.g. Census Files" />
+                </div>
+                <div class="pe-field">
+                    <label>Effective From</label>
+                    <input asp-for="EffectiveFrom" type="date"
+                           value="@(Model.EffectiveFrom?.ToString("yyyy-MM-dd") ?? "")" />
+                </div>
+                <div class="pe-field">
+                    <label>Effective To</label>
+                    <input asp-for="EffectiveTo" type="date"
+                           value="@(Model.EffectiveTo?.ToString("yyyy-MM-dd") ?? "")" />
+                </div>
+            </div>
+            <p class="pe-note">
+                Pickups only run between these dates.
+                Who works on this package, and who is notified, is set in User Management.
+            </p>
+        </div>
+    </div>
+
+    @* ── Inbound File + Pickup Schedule ─────────────────────── *@
+    <div class="pe-two-col">
+
+        @* Inbound File *@
+        <div class="pe-card" style="margin-bottom:0">
+            <div class="pe-card-head">
+                <h3>Inbound File</h3>
+                <p>What CDIM expects to pick up</p>
+            </div>
+            <div class="pe-card-body">
+                <div class="pe-grid-2" style="margin-bottom:12px">
+                    <div class="pe-field">
+                        <label>File Type</label>
+                        <select asp-for="FileType">
+                            <option value="Excel">Excel (.xls / .xlsx)</option>
+                            <option value="CSV">CSV</option>
+                            <option value="Fixed">Fixed Width</option>
+                        </select>
+                    </div>
+                    <div class="pe-field">
+                        <label>Delimiter <span class="lbl-note">CSV only</span></label>
+                        <select asp-for="Delimiter">
+                            <option value="">Not used for Excel</option>
+                            <option value=",">Comma (,)</option>
+                            <option value="|">Pipe (|)</option>
+                            <option value="&#9;">Tab</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="pe-grid-2" style="margin-bottom:12px">
+                    <div class="pe-field">
+                        <label>Header Row</label>
+                        <select asp-for="HeaderRow">
+                            <option value="FirstRow">Yes, first row</option>
+                            <option value="None">No header</option>
+                        </select>
+                    </div>
+                    <div class="pe-field">
+                        <label>Encoding</label>
+                        <select asp-for="FileEncoding">
+                            <option value="Windows-1252">Windows-1252</option>
+                            <option value="UTF-8">UTF-8</option>
+                            <option value="UTF-16">UTF-16</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="pe-grid-2" style="margin-bottom:12px">
+                    <div class="pe-field">
+                        <label>File Name Pattern</label>
+                        <input asp-for="FileNamePattern" type="text" placeholder="e.g. SecovaCensus-*.xls" />
+                    </div>
+                    <div class="pe-field" style="justify-content:flex-end">
+                        <label>GPG Decryption</label>
+                        <div class="pe-toggle-wrap" style="margin-top:6px">
+                            <label class="pe-sw">
+                                <input type="checkbox" asp-for="GpgDecryption"
+                                       onchange="document.getElementById('gpg-label').textContent = this.checked ? 'On: file is encrypted' : 'Off: file is not encrypted'" />
+                                <span class="slider"></span>
+                            </label>
+                            <span id="gpg-label" style="font-size:12px;color:var(--text-muted)">
+                                @(Model.GpgDecryption ? "On: file is encrypted" : "Off: file is not encrypted")
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="pe-field" style="margin-bottom:12px">
+                    <label>Sample File <span class="lbl-note">(used to read columns and to test)</span></label>
+                    <div class="input-with-btn" style="display:flex;gap:8px;align-items:center">
+                        <input asp-for="SampleFilePath" type="text" style="flex:1" placeholder="/outbound/census/archive/file.xlsx" />
+                        <button type="button" class="btn btn-ghost btn-sm" id="sftp-browse-btn" onclick="openSftpBrowser()">📁 Browse SFTP</button>
+                    </div>
+                </div>
+                <div class="pe-grid-2">
+                    <div class="pe-field">
+                        <label>Sheet Name <span class="lbl-note">Excel only</span></label>
+                        <input asp-for="SheetNameInbound" type="text" placeholder="Excel Output" />
+                    </div>
+                    <div class="pe-field">
+                        <label>Position File <span class="lbl-note">Fixed width only</span></label>
+                        <input type="text" placeholder="Not used for Excel" disabled />
+                    </div>
+                </div>
+                <p class="pe-note">Files that don't match the name pattern stay in the folder and are not picked up.</p>
+            </div>
+        </div>
+
+        @* Pickup Schedule *@
+        <div class="pe-card" style="margin-bottom:0">
+            <div class="pe-card-head">
+                <h3>Pickup Schedule</h3>
+                <p>Processors can also start a manual pickup at any time</p>
+            </div>
+            <div class="pe-card-body">
+                <div class="pe-field" style="margin-bottom:14px">
+                    <label>Days</label>
+                    <input type="hidden" id="pickup-days-hidden" asp-for="PickupDays" />
+                    <div class="pe-days" style="margin-top:4px">
+                        @foreach (var day in new[] {"Mon","Tue","Wed","Thu","Fri","Sat","Sun"})
+                        {
+                            <button type="button"
+                                    class="pe-day-btn @(pickupDays.Contains(day) ? "selected" : "")"
+                                    onclick="toggleDay(this,'@day')">@day</button>
+                        }
+                    </div>
+                </div>
+                <div class="pe-grid-2" style="margin-bottom:14px">
+                    <div class="pe-field">
+                        <label>Time</label>
+                        <input asp-for="PickupTime" type="time"
+                               value="@(Model.PickupTime.HasValue ? Model.PickupTime.Value.ToString(@"hh\:mm") : "")" />
+                    </div>
+                    <div class="pe-field">
+                        <label>Time Zone</label>
+                        <select asp-for="PickupTimeZone">
+                            <option value="America/Los_Angeles">Pacific (America/Los_Angeles)</option>
+                            <option value="America/Denver">Mountain (America/Denver)</option>
+                            <option value="America/Chicago">Central (America/Chicago)</option>
+                            <option value="America/New_York">Eastern (America/New_York)</option>
+                            <option value="UTC">UTC</option>
+                        </select>
+                    </div>
+                </div>
+                @if (!string.IsNullOrEmpty(Model.PickupDays))
+                {
+                    <div class="pe-next-pickups">
+                        Next pickups: <strong>calculated at runtime based on schedule</strong>
+                    </div>
+                }
+                @if (Model.ClientPackageId > 0)
+                {
+                    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+                        @{ var pickupStatus = ViewBag.PickupStatus as CDIM.Core.Interfaces.Services.PickupStatus; }
+                        @if (pickupStatus != null)
+                        {
+                            <div style="margin-bottom:14px;font-size:12px;line-height:1.7;color:var(--text-muted)">
+                                <div><strong>Next scheduled run:</strong> @pickupStatus.NextRun</div>
+                                <div><strong>Last run:</strong> @pickupStatus.LastRun</div>
+                                <div><strong>Scheduler:</strong> @pickupStatus.Heartbeat</div>
+                                @if (pickupStatus.Recent.Count > 0)
+                                {
+                                    <details style="margin-top:6px"><summary style="cursor:pointer">Recent pickup runs (@pickupStatus.Recent.Count)</summary>
+                                        <ul style="margin:6px 0 0 18px;padding:0">
+                                            @foreach (var r in pickupStatus.Recent) { <li>@r</li> }
+                                        </ul>
+                                    </details>
+                                }
+                            </div>
+                        }
+                        <button type="button" class="pe-sftp-test-btn" id="pickup-run-btn" onclick="runPickupNow()">▶ Run pickup now</button>
+                        <div id="pickup-run-msg" style="display:none;margin-top:10px;padding:8px 12px;border-radius:7px;font-size:12.5px"></div>
+                        <p class="pe-note" style="margin-top:8px">
+                            Picks up the files waiting in the pickup folder right now, using the saved settings (press Save Changes first).
+                            The scheduled job does the same automatically on the days and time above.
+                        </p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    @* ── SFTP Connection & Folders card ──────────────────────── *@
+    <div class="pe-card">
+        <div class="pe-card-head">
+            <div class="pe-sftp-head">
+                <div>
+                    <h3>SFTP Connection &amp; Folders</h3>
+                    <p>The key is held in the secret store and never shown here</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px">
+                    @if (!Model.SftpTestedAt.HasValue)
+                    {
+                        <span class="pe-sftp-status-warn" id="sftp-status">Not tested since last change</span>
+                    }
+                    else
+                    {
+                        <span class="pe-sftp-status-warn" id="sftp-status" style="color:#15803d">✓ Tested OK · @Model.SftpTestedAt.Value.ToString("MMM d, HH:mm")</span>
+                    }
+                    <button type="button" class="pe-sftp-test-btn" id="sftp-test-btn" onclick="testSftpConnection()">🔗 Test Connection</button>
+                </div>
+            </div>
+        </div>
+        <div class="pe-card-body">
+            <div class="pe-grid-4" style="margin-bottom:14px">
+                <div class="pe-field">
+                    <label>Host</label>
+                    <input asp-for="SftpHost" type="text" placeholder="sftp.example.com" />
+                </div>
+                <div class="pe-field">
+                    <label>Port</label>
+                    <input asp-for="SftpPort" type="number" min="1" max="65535" />
+                </div>
+                <div class="pe-field">
+                    <label>Username</label>
+                    <input asp-for="SftpUsername" type="text" placeholder="cdim_pickup" />
+                </div>
+                <div class="pe-field">
+                    <label>Authentication</label>
+                    <select asp-for="SftpAuthType">
+                        <option value="Password">Password</option>
+                        <option value="SshKey">SSH key (secret store)</option>
+                        <option value="Certificate">Certificate</option>
+                    </select>
+                </div>
+            </div>
+            <div class="pe-grid-3">
+                <div class="pe-field">
+                    <label>Pickup Folder</label>
+                    <input asp-for="SftpPickupFolder" type="text" placeholder="/outbound/census/" />
+                </div>
+                <div class="pe-field">
+                    <label>Archive Folder</label>
+                    <input asp-for="SftpArchiveFolder" type="text" placeholder="/outbound/census/archive/" />
+                </div>
+                <div class="pe-field">
+                    <label style="color:#d97706">Output Folder</label>
+                    <input asp-for="SftpOutputFolder" type="text" placeholder="/inbound/scrubbed/" />
+                </div>
+            </div>
+            @* test-only credentials: no name attribute, so they are never submitted with Save *@
+            <div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:14px">
+                <div class="pe-field" id="sftp-pw-wrap">
+                    @{ var pwSaved = ViewBag.SftpPasswordSaved == true; }
+                    <input type="hidden" id="SftpPwSavedFlag" value="@(pwSaved ? "1" : "0")" />
+                    <label>Password
+                        @if (pwSaved)
+                        {
+                            <span class="lbl-note" style="color:#15803d">✓ saved (encrypted) · leave blank to keep it, type to replace</span>
+                            <a href="#" id="sftp-pw-clear" style="margin-left:8px;font-size:11.5px;color:#b91c1c" onclick="clearSftpPassword();return false;">Remove saved password</a>
+                        }
+                        else
+                        {
+                            <span class="lbl-note">saved encrypted when you press Save Changes</span>
+                        }
+                    </label>
+                    <input type="password" id="SftpTestPassword" name="SftpSavedPassword" autocomplete="new-password"
+                           placeholder="@(pwSaved ? "•••••••••• (saved)" : "Enter the SFTP password")"
+                           style="padding:8px 10px;border:1px solid var(--border);border-radius:7px;font-size:13px;background:var(--surface,#fff);color:var(--text);width:100%;box-sizing:border-box" />
+                </div>
+                <div class="pe-field" id="sftp-key-wrap" style="display:none">
+                    <label>Private key <span class="lbl-note">used for the test only · never saved</span></label>
+                    <textarea id="SftpTestKey" rows="3" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+                              style="padding:8px 10px;border:1px solid var(--border);border-radius:7px;font-size:12px;font-family:ui-monospace,monospace;background:var(--surface,#fff);color:var(--text);width:100%;box-sizing:border-box"></textarea>
+                </div>
+                <div class="pe-field" id="sftp-pass-wrap" style="display:none">
+                    <label>Key passphrase <span class="lbl-note">if the key has one</span></label>
+                    <input type="password" id="SftpTestPassphrase" autocomplete="new-password"
+                           style="padding:8px 10px;border:1px solid var(--border);border-radius:7px;font-size:13px;background:var(--surface,#fff);color:var(--text);width:100%;box-sizing:border-box" />
+                </div>
+            </div>
+            <div id="sftp-test-result" style="display:none;margin-top:10px;padding:10px 14px;border-radius:7px;font-size:13px;font-weight:500;"></div>
+            <p class="pe-note">After pickup the original moves to the archive folder, so the pickup folder is left empty.</p>
+
+            @* ── Browse SFTP dialog (read-only; picks the sample file) ── *@
+            <div id="sftp-browse-modal" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.45);align-items:center;justify-content:center;padding:16px">
+                <div style="background:var(--surface,#fff);color:var(--text);border:1px solid var(--border);border-radius:10px;width:640px;max-width:100%;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.3)">
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border)">
+                        <strong style="font-size:14px">Browse SFTP · select the sample file</strong>
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="closeSftpBrowser()">✕</button>
+                    </div>
+                    <div style="padding:8px 16px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;font-size:12.5px">
+                        <button type="button" class="btn btn-ghost btn-sm" id="sftp-browse-up" onclick="sftpBrowseUp()">⬆ Up</button>
+                        <code id="sftp-browse-path" style="flex:1;word-break:break-all"></code>
+                    </div>
+                    <div id="sftp-browse-msg" style="display:none;margin:10px 16px 0;padding:8px 12px;border-radius:7px;font-size:12.5px;background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c"></div>
+                    <div id="sftp-browse-list" style="overflow:auto;padding:6px 8px;min-height:160px;font-size:13px"></div>
+                    <div style="padding:8px 16px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-muted)">
+                        Click a folder to open it, click a file to use it as the sample file. Uses the host, user and password entered in the SFTP card above (read-only).
+                    </div>
+                </div>
+            </div>
+
+            @* ── demo / testing details ── *@
+            <div style="margin-top:14px;padding:12px 14px;border:1px dashed var(--border);border-radius:8px;background:var(--surface-alt,#f9fafb);font-size:12px;line-height:1.7">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                    <strong style="font-size:12.5px">Demo / testing details</strong>
+                    <button type="button" class="pe-sftp-test-btn" style="padding:4px 10px;font-size:12px" onclick="fillSftpDemo()">Fill demo values</button>
+                </div>
+                <div style="color:var(--text-muted)">
+                    A public, read-only SFTP test server you can use to try the button:
+                    Host <code>test.rebex.net</code> · Port <code>22</code> · Username <code>demo</code> · Password <code>password</code>
+                    · Folders <code>/pub/example/</code> (pickup, archive and output).
+                    The test connects, logs in and checks the three folders; it never uploads, moves or deletes anything.
+                    Fill the values, press <strong>Test Connection</strong> and all four checks should pass. Use <strong>Cancel</strong> or reload to discard the demo values.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ── Output File card ─────────────────────────────────────── *@
+    <div class="pe-card">
+        <div class="pe-card-head">
+            <h3>Output File</h3>
+            <p>The scrubbed file CDIM delivers to the output folder</p>
+        </div>
+        <div class="pe-card-body">
+            <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;margin-bottom:12px">
+                <div class="pe-field">
+                    <label>File Name</label>
+                    <input asp-for="OutputFileName" type="text" placeholder="Census-{MMddyyyy}_ToBeLoaded.xlsx" />
+                </div>
+                <div class="pe-field">
+                    <label>Format</label>
+                    <select asp-for="OutputFormat">
+                        <option value="Excel">Excel (.xlsx)</option>
+                        <option value="CSV">CSV</option>
+                        <option value="Fixed">Fixed Width</option>
+                    </select>
+                </div>
+                <div class="pe-field">
+                    <label>Sheet Name <span class="lbl-note">Excel only</span></label>
+                    <input asp-for="OutputSheetName" type="text" placeholder="Scrubbed" />
+                </div>
+            </div>
+            <p class="pe-note">
+                Every column is written as text, the same as the current hand-scrubbed file:
+                dates as MM/DD/YYYY, Salary with 2 decimals, leading zeros kept.
+            </p>
+        </div>
+    </div>
+
+    @* ── Next button ──────────────────────────────────────────── *@
+    <div class="pe-next-bar">
+        <button type="button" class="pe-btn-next" onclick="openSrcTab()">Next: Source Columns →</button>
+    </div>
+</form>
+
+@* ── Source Columns tab panel (AJAX-loaded) ──────────────────── *@
+<div id="tab-panel-src" style="display:none; padding-top:20px;">
+    <div id="src-inject">
+        <div style="text-align:center; padding:40px 0; color:var(--text-muted); font-size:13px;">
+            Loading Source Columns…
+        </div>
+    </div>
+</div>
+
+@* ── Change History tab panel ────────────────────────────────── *@
+<div id="tab-panel-hist" style="display:none; padding-top:20px;">
+    <div class="pe-card">
+        <div class="pe-card-head">
+            <h3>Change History</h3>
+            <p>Every saved change creates a new version</p>
+        </div>
+        @{
+            var history = ViewBag.ChangeHistory as List<CDIM.Core.Models.PackageChange>
+                          ?? (ViewBag.ChangeHistory as IEnumerable<CDIM.Core.Models.PackageChange>)?.ToList()
+                          ?? new List<CDIM.Core.Models.PackageChange>();
+        }
+        <div style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                <thead>
+                    <tr style="text-align:left;color:var(--text-muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase;">
+                        <th style="padding:12px 20px;border-bottom:1px solid var(--border);">Version</th>
+                        <th style="padding:12px 20px;border-bottom:1px solid var(--border);">When</th>
+                        <th style="padding:12px 20px;border-bottom:1px solid var(--border);">Who</th>
+                        <th style="padding:12px 20px;border-bottom:1px solid var(--border);">Change</th>
+                        <th style="padding:12px 20px;border-bottom:1px solid var(--border);"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (history.Count == 0)
+                {
+                    <tr><td colspan="5" style="padding:28px 20px;text-align:center;color:var(--text-muted);">No changes recorded yet. Changes saved from now on will appear here.</td></tr>
+                }
+                @foreach (var h in history)
+                {
+                    <tr>
+                        <td style="padding:14px 20px;border-bottom:1px solid var(--border);font-weight:700;">v@(h.VersionNo)</td>
+                        <td style="padding:14px 20px;border-bottom:1px solid var(--border);white-space:nowrap;">@h.ChangedAt.ToString("MMM d, yyyy HH:mm")</td>
+                        <td style="padding:14px 20px;border-bottom:1px solid var(--border);white-space:nowrap;">@h.ChangedBy</td>
+                        <td style="padding:14px 20px;border-bottom:1px solid var(--border);">@h.Summary</td>
+                        <td style="padding:14px 20px;border-bottom:1px solid var(--border);text-align:right;">
+                            <button type="button" class="btn btn-ghost btn-sm" style="border:1px solid var(--border);" onclick="toggleHistDetail(@h.ChangeId)">View</button>
+                        </td>
+                    </tr>
+                    <tr id="hist-detail-@h.ChangeId" style="display:none;">
+                        <td colspan="5" style="padding:12px 20px 16px 20px;background:var(--surface);border-bottom:1px solid var(--border);">
+                            <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">
+                                Version @h.VersionNo &middot; @h.ChangedAt.ToString("MMM d, yyyy HH:mm") &middot; @h.ChangedBy
+                            </div>
+                            @if (string.IsNullOrWhiteSpace(h.Details))
+                            {
+                                <div>@h.Summary</div>
+                            }
+                            else
+                            {
+                                <div style="font-weight:600;margin-bottom:4px;">@h.Summary</div>
+                                <ul style="margin:0;padding-left:18px;line-height:1.7;">
+                                    @foreach (var line in h.Details.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                                    {
+                                        <li>@line</li>
+                                    }
+                                </ul>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@* ── Validation Rules tab panel (AJAX-loaded) ────────────────── *@
+<div id="tab-panel-vr" style="display:none; padding-top:20px;">
+    <div id="vr-inject">
+        <div style="text-align:center; padding:40px 0; color:var(--text-muted); font-size:13px;">
+            Loading Validation Rules…
+        </div>
+    </div>
+</div>
+
+@* ── Output Mapping tab panel (AJAX-loaded) ──────────────────── *@
+<div id="tab-panel-out" style="display:none; padding-top:20px;">
+    <div id="out-inject">
+        <div style="text-align:center; padding:40px 0; color:var(--text-muted); font-size:13px;">
+            Loading Output Mapping…
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+// ── Day picker ────────────────────────────────────────────────
+function toggleDay(btn, day) {
+    btn.classList.toggle('selected');
+    syncDays();
+}
+function syncDays() {
+    const selected = [...document.querySelectorAll('.pe-day-btn.selected')]
+        .map(b => b.textContent.trim());
+    document.getElementById('pickup-days-hidden').value = selected.join(',');
+}
+
+// ── Tab switching ─────────────────────────────────────────────
+var vrLoaded  = false;
+var srcLoaded = false;
+var outLoaded = false;
+
+function showMainForm() {
+    var form = document.getElementById('pkg-edit-form');
+    var vrP  = document.getElementById('tab-panel-vr');
+    var srcP = document.getElementById('tab-panel-src');
+    var outP = document.getElementById('tab-panel-out');
+    if (form) form.style.display = '';
+    if (vrP)  vrP.style.display  = 'none';
+    if (srcP) srcP.style.display = 'none';
+    if (outP) outP.style.display = 'none';
+}
+
+function openVrTab() {
+    document.querySelectorAll('.pe-tab').forEach(function(t) { t.classList.remove('active'); });
+    var btn = document.getElementById('tab-vr-btn');
+    if (btn) btn.classList.add('active');
+
+    var form = document.getElementById('pkg-edit-form');
+    var vrP  = document.getElementById('tab-panel-vr');
+    var srcP = document.getElementById('tab-panel-src');
+    var outP = document.getElementById('tab-panel-out');
+    if (form) form.style.display = 'none';
+    if (vrP)  vrP.style.display  = '';
+    if (srcP) srcP.style.display = 'none';
+    if (outP) outP.style.display = 'none';
+
+    if (!vrLoaded) {
+        vrLoaded = true;
+        fetch('/ValidationRules/Index?clientPackageId=@Model.ClientPackageId', {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function(r) { return r.text(); })
+        .then(function(html) {
+            var inject = document.getElementById('vr-inject');
+            if (!inject) return;
+            inject.innerHTML = html;
+            inject.querySelectorAll('script').forEach(function(s) {
+                var ns = document.createElement('script');
+                ns.textContent = s.textContent;
+                document.body.appendChild(ns);
+            });
+        })
+        .catch(function(err) {
+            var inject = document.getElementById('vr-inject');
+            if (inject) inject.innerHTML =
+                '<div style="padding:20px;color:var(--danger,#dc2626)">Failed to load Validation Rules: ' + err.message + '</div>';
+        });
+    }
+}
+
+function openSrcTab() {
+    document.querySelectorAll('.pe-tab').forEach(function(t) { t.classList.remove('active'); });
+    var btn = document.getElementById('tab-src-btn');
+    if (btn) btn.classList.add('active');
+
+    var form = document.getElementById('pkg-edit-form');
+    var srcP = document.getElementById('tab-panel-src');
+    var vrP  = document.getElementById('tab-panel-vr');
+    var outP = document.getElementById('tab-panel-out');
+    if (form) form.style.display = 'none';
+    if (srcP) srcP.style.display = '';
+    if (vrP)  vrP.style.display  = 'none';
+    if (outP) outP.style.display = 'none';
+
+    if (!srcLoaded) {
+        srcLoaded = true;
+        fetch('/SourceColumns/Index?clientPackageId=@Model.ClientPackageId', {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function(r) { return r.text(); })
+        .then(function(html) {
+            var inject = document.getElementById('src-inject');
+            if (!inject) return;
+            inject.innerHTML = html;
+            inject.querySelectorAll('script').forEach(function(s) {
+                var ns = document.createElement('script');
+                ns.textContent = s.textContent;
+                document.body.appendChild(ns);
+            });
+        })
+        .catch(function(err) {
+            var inject = document.getElementById('src-inject');
+            if (inject) inject.innerHTML =
+                '<div style="padding:20px;color:var(--danger,#dc2626)">Failed to load Source Columns: ' + err.message + '</div>';
+        });
+    }
+}
+
+function openOutTab() {
+    document.querySelectorAll('.pe-tab').forEach(function(t) { t.classList.remove('active'); });
+    var btn = document.getElementById('tab-out-btn');
+    if (btn) btn.classList.add('active');
+
+    var form = document.getElementById('pkg-edit-form');
+    var outP = document.getElementById('tab-panel-out');
+    var srcP = document.getElementById('tab-panel-src');
+    var vrP  = document.getElementById('tab-panel-vr');
+    if (form) form.style.display = 'none';
+    if (outP) outP.style.display = '';
+    if (srcP) srcP.style.display = 'none';
+    if (vrP)  vrP.style.display  = 'none';
+
+    if (!outLoaded) {
+        outLoaded = true;
+        fetch('/OutputMapping/Index?clientPackageId=@Model.ClientPackageId', {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function(r) { return r.text(); })
+        .then(function(html) {
+            var inject = document.getElementById('out-inject');
+            if (!inject) return;
+            inject.innerHTML = html;
+            inject.querySelectorAll('script').forEach(function(s) {
+                var ns = document.createElement('script');
+                ns.textContent = s.textContent;
+                document.body.appendChild(ns);
+            });
+        })
+        .catch(function(err) {
+            var inject = document.getElementById('out-inject');
+            if (inject) inject.innerHTML =
+                '<div style="padding:20px;color:var(--danger,#dc2626)">Failed to load Output Mapping: ' + err.message + '</div>';
+        });
+    }
+}
+
+// Other data-petab tabs (pkg-settings, change-history) restore the form
+document.querySelectorAll('.pe-tab[data-petab]').forEach(function(tab) {
+    if (tab.id === 'tab-vr-btn' || tab.id === 'tab-src-btn' || tab.id === 'tab-out-btn') return;
+    tab.addEventListener('click', function() {
+        document.querySelectorAll('.pe-tab').forEach(function(t) { t.classList.remove('active'); });
+        tab.classList.add('active');
+        showMainForm();
+    });
+});
+
+// ── Change History tab ────────────────────────────────────────
+function toggleHistDetail(id) {
+    var r = document.getElementById('hist-detail-' + id);
+    if (r) r.style.display = (r.style.display === 'none' || r.style.display === '') ? 'table-row' : 'none';
+}
+(function () {
+    var histP = document.getElementById('tab-panel-hist');
+    var histB = document.getElementById('tab-hist-btn');
+    if (!histP || !histB) return;
+    // any other tab click hides the history panel (capture phase, runs before the tab's own handler)
+    document.addEventListener('click', function (e) {
+        var t = e.target.closest ? e.target.closest('.pe-tab') : null;
+        if (t && t !== histB) histP.style.display = 'none';
+    }, true);
+    // history tab: the generic handler restores the main form first, then we swap it for the panel
+    histB.addEventListener('click', function () {
+        ['pkg-edit-form', 'tab-panel-vr', 'tab-panel-src', 'tab-panel-out'].forEach(function (id) {
+            var el = document.getElementById(id); if (el) el.style.display = 'none';
+        });
+        histP.style.display = '';
+    });
+})();
+
+// ── Source Columns changed: apply the impact on every other tab ──────────
+window.onSourceColumnsChanged = function () {
+    var pkgId = @Model.ClientPackageId;
+    if (!pkgId) return;
+
+    function reloadPanel(url, injectId) {
+        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(function (r) { return r.text(); })
+        .then(function (html) {
+            var inject = document.getElementById(injectId);
+            if (!inject) return;
+            inject.innerHTML = html;
+            inject.querySelectorAll('script').forEach(function (s) {
+                var ns = document.createElement('script');
+                ns.textContent = s.textContent;
+                document.body.appendChild(ns);
+            });
+        })
+        .catch(function () { /* next tab open will show the error */ });
+    }
+
+    // tabs that were already opened hold a stale copy of the source columns: reload them now
+    if (vrLoaded)  reloadPanel('/ValidationRules/Index?clientPackageId=' + pkgId, 'vr-inject');
+    if (outLoaded) reloadPanel('/OutputMapping/Index?clientPackageId=' + pkgId, 'out-inject');
+
+    // status bar, tab icons and Change History come from the freshly rendered page
+    fetch('/PackageConfig/Client?clientPackageId=' + pkgId, { credentials: 'same-origin' })
+    .then(function (r) { return r.text(); })
+    .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+
+        var bar = document.querySelector('.cfg-check'), nbar = doc.querySelector('.cfg-check');
+        if (bar && nbar) bar.innerHTML = nbar.innerHTML;
+
+        var icons = document.querySelectorAll('.pe-tabs .tab-num'), nicons = doc.querySelectorAll('.pe-tabs .tab-num');
+        icons.forEach(function (el, i) { if (nicons[i]) el.className = nicons[i].className; });
+
+        var hist = document.getElementById('tab-panel-hist'), nhist = doc.getElementById('tab-panel-hist');
+        if (hist && nhist) hist.innerHTML = nhist.innerHTML;
+    })
+    .catch(function () { /* cosmetic refresh only */ });
+};
+
+async function runPickupNow() {
+    var btn = document.getElementById('pickup-run-btn');
+    var msg = document.getElementById('pickup-run-msg');
+    btn.disabled = true; btn.textContent = '⏳ Running…';
+    msg.style.display = 'none';
+    try {
+        var fd = new FormData();
+        fd.append('clientPackageId', document.querySelector('input[name="ClientPackageId"]').value);
+        fd.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+        var res  = await fetch('@Url.Action("RunPickupNow","PackageConfig")', { method: 'POST', body: fd });
+        var data = await res.json();
+        var ok = data.success;
+        msg.style.display = 'block';
+        msg.style.background = ok ? '#dcfce7' : '#fee2e2';
+        msg.style.border = '1px solid ' + (ok ? '#bbf7d0' : '#fca5a5');
+        msg.style.color = ok ? '#15803d' : '#b91c1c';
+        msg.textContent = (ok ? '✓ ' : '✗ ') + data.message + ' See the 🔔 tray for details.';
+        if (window.cdimLoadNotifications) window.cdimLoadNotifications();
+    } catch (e) {
+        msg.style.display = 'block'; msg.style.background = '#fee2e2'; msg.style.color = '#b91c1c';
+        msg.textContent = '✗ Request failed: ' + e.message;
+    } finally { btn.disabled = false; btn.textContent = '▶ Run pickup now'; }
+}
+
+function clearSftpPassword(confirmed) {
+    if (confirmed !== true) {
+        cdimConfirm('Remove the saved SFTP password for this package?', { title: 'Remove password', okText: 'Remove', danger: true })
+            .then(function (ok) { if (ok) clearSftpPassword(true); });
+        return;
+    }
+    var token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+    var fd = new FormData();
+    fd.append('clientPackageId', document.querySelector('input[name="ClientPackageId"]').value);
+    fd.append('__RequestVerificationToken', token);
+    fetch('@Url.Action("ClearSftpPassword","PackageConfig")', { method: 'POST', body: fd })
+        .then(function (r) { return r.json(); })
+        .then(function () { location.reload(); })
+        .catch(function (e) { alert('Could not remove the password: ' + e.message); });
+}
+
+// ── SFTP Test Connection ──────────────────────────────────────
+function sftpAuthChanged() {
+    var a = (document.getElementById('SftpAuthType') || {}).value || 'Password';
+    var isKey = a !== 'Password';
+    document.getElementById('sftp-pw-wrap').style.display   = isKey ? 'none' : '';
+    document.getElementById('sftp-key-wrap').style.display  = isKey ? '' : 'none';
+    document.getElementById('sftp-pass-wrap').style.display = isKey ? '' : 'none';
+}
+(function () {
+    var sel = document.getElementById('SftpAuthType');
+    if (sel) { sel.addEventListener('change', sftpAuthChanged); sftpAuthChanged(); }
+})();
+
+// fills the form with the public Rebex read-only test server (nothing is saved until you press Save)
+function fillSftpDemo() {
+    function set(id, v) { var el = document.getElementById(id); if (el) el.value = v; }
+    set('SftpHost', 'test.rebex.net');
+    set('SftpPort', '22');
+    set('SftpUsername', 'demo');
+    set('SftpAuthType', 'Password');
+    set('SftpPickupFolder', '/pub/example/');
+    set('SftpArchiveFolder', '/pub/example/');
+    set('SftpOutputFolder', '/pub/example/');
+    set('SftpTestPassword', 'password');
+    sftpAuthChanged();
+}
+
+// ── SFTP Test Connection ──────────────────────────────────────
+async function testSftpConnection() {
+    const btn    = document.getElementById('sftp-test-btn');
+    const result = document.getElementById('sftp-test-result');
+    const val    = function (id) { var el = document.getElementById(id); return el && el.value ? el.value.trim() : ''; };
+
+    function show(bg, border, color) {
+        result.style.display = 'block'; result.style.background = bg;
+        result.style.border = '1px solid ' + border; result.style.color = color;
+    }
+
+    if (!val('SftpHost')) {
+        show('#fef9c3', '#fde047', '#854d0e');
+        result.textContent = '⚠ Please enter a Host before testing.';
+        return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = '🔄 Testing…';
+    result.style.display = 'none';
+
+    try {
+        const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+        const pkg   = document.querySelector('input[name="ClientPackageId"]');
+        const fd = new FormData();
+        fd.append('host',          val('SftpHost'));
+        fd.append('port',          parseInt(val('SftpPort')) || 22);
+        fd.append('username',      val('SftpUsername'));
+        fd.append('authType',      (document.getElementById('SftpAuthType') || {}).value || 'Password');
+        fd.append('password',      (document.getElementById('SftpTestPassword') || {}).value || '');
+        fd.append('privateKey',    (document.getElementById('SftpTestKey') || {}).value || '');
+        fd.append('passphrase',    (document.getElementById('SftpTestPassphrase') || {}).value || '');
+        fd.append('pickupFolder',  val('SftpPickupFolder'));
+        fd.append('archiveFolder', val('SftpArchiveFolder'));
+        fd.append('outputFolder',  val('SftpOutputFolder'));
+        fd.append('clientPackageId', pkg && pkg.value ? pkg.value : 0);
+        fd.append('__RequestVerificationToken', token);
+
+        const res  = await fetch('@Url.Action("TestConnection","PackageConfig")', { method: 'POST', body: fd });
+        const data = await res.json();
+
+        if (data.success) show('#dcfce7', '#bbf7d0', '#15803d'); else show('#fee2e2', '#fca5a5', '#b91c1c');
+
+        // headline + one line per check (built with textContent, never innerHTML)
+        result.textContent = '';
+        var head = document.createElement('div');
+        head.style.fontWeight = '600';
+        head.textContent = (data.success ? '✓ ' : '✗ ') + data.message;
+        result.appendChild(head);
+        (data.steps || []).forEach(function (s) {
+            var line = document.createElement('div');
+            line.style.cssText = 'font-weight:400;font-size:12.5px;margin-top:4px';
+            line.textContent = (s.ok ? '✓ ' : '✗ ') + s.name + ' — ' + s.detail;
+            result.appendChild(line);
+        });
+
+        // reflect a passing test on the card header and the Package Settings tab icon
+        var st = document.getElementById('sftp-status');
+        var icon = document.querySelector('.pe-tabs .tab-num');
+        if (st) {
+            if (data.success) { st.style.color = '#15803d'; st.textContent = '✓ Tested OK · ' + data.testedAt; }
+            else              { st.style.color = '#d97706'; st.textContent = 'Last test failed · ' + data.testedAt; }
+        }
+        if (icon) icon.className = 'tab-num ' + (data.success ? 'ok' : 'warn');
+    } catch (e) {
+        show('#fee2e2', '#fca5a5', '#b91c1c');
+        result.textContent = '✗ Request failed: ' + e.message;
+    } finally {
+        btn.disabled    = false;
+        btn.textContent = '🔗 Test Connection';
+    }
+}
+
+// ── Browse SFTP (choose the sample file) ──────────────────────
+var sftpBrowseParent = null;
+
+function sftpBrowseMsg(text) {
+    var m = document.getElementById('sftp-browse-msg');
+    m.style.display = text ? 'block' : 'none';
+    m.textContent = text || '';
+}
+
+function openSftpBrowser() {
+    var val = function (id) { var el = document.getElementById(id); return el && el.value ? el.value.trim() : ''; };
+    if (!val('SftpHost') || !val('SftpUsername')) {
+        alert('Enter the SFTP Host and Username in the SFTP Connection card first.');
+        return;
+    }
+    var pw = document.getElementById('SftpTestPassword');
+    var authType = (document.getElementById('SftpAuthType') || {}).value || 'Password';
+    var pwSavedFlag = ((document.getElementById('SftpPwSavedFlag') || {}).value === '1');
+    if (authType === 'Password' && !pwSavedFlag && (!pw || !pw.value)) {
+        alert('Enter the SFTP password in the SFTP card first (it is saved when you press Save Changes).');
+        return;
+    }
+    // start in the folder of the current sample file, else the pickup folder, else the root
+    var cur = val('SampleFilePath').replace(/\\/g, '/');
+    var start = cur.indexOf('/') >= 0 ? cur.substring(0, cur.lastIndexOf('/')) : '';
+    if (!start) start = val('SftpPickupFolder');
+    document.getElementById('sftp-browse-modal').style.display = 'flex';
+    sftpBrowseLoad(start || '/');
+}
+
+function closeSftpBrowser() { document.getElementById('sftp-browse-modal').style.display = 'none'; }
+function sftpBrowseUp() { if (sftpBrowseParent) sftpBrowseLoad(sftpBrowseParent); }
+
+async function sftpBrowseLoad(path) {
+    var list = document.getElementById('sftp-browse-list');
+    var val  = function (id) { var el = document.getElementById(id); return el && el.value ? el.value.trim() : ''; };
+    list.textContent = 'Loading…';
+    sftpBrowseMsg('');
+    try {
+        var token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+        var fd = new FormData();
+        fd.append('host', val('SftpHost'));
+        fd.append('port', parseInt(val('SftpPort')) || 22);
+        fd.append('username', val('SftpUsername'));
+        fd.append('authType', (document.getElementById('SftpAuthType') || {}).value || 'Password');
+        fd.append('password', (document.getElementById('SftpTestPassword') || {}).value || '');
+        fd.append('privateKey', (document.getElementById('SftpTestKey') || {}).value || '');
+        fd.append('passphrase', (document.getElementById('SftpTestPassphrase') || {}).value || '');
+        fd.append('path', path);
+        var pk = document.querySelector('input[name="ClientPackageId"]');
+        fd.append('clientPackageId', pk && pk.value ? pk.value : 0);
+        fd.append('__RequestVerificationToken', token);
+
+        var res  = await fetch('@Url.Action("BrowseSftp","PackageConfig")', { method: 'POST', body: fd });
+        var data = await res.json();
+        list.textContent = '';
+        if (!data.success) { sftpBrowseMsg(data.message || 'Could not read the folder.'); return; }
+
+        sftpBrowseParent = data.parent;
+        document.getElementById('sftp-browse-path').textContent = data.path;
+        document.getElementById('sftp-browse-up').disabled = !data.parent;
+
+        if (!data.entries.length) {
+            var empty = document.createElement('div');
+            empty.style.cssText = 'padding:14px;color:var(--text-muted)';
+            empty.textContent = 'This folder is empty.';
+            list.appendChild(empty);
+            return;
+        }
+        data.entries.forEach(function (e) {
+            var row = document.createElement('div');
+            row.style.cssText = 'display:flex;gap:10px;align-items:center;padding:6px 10px;border-radius:6px;cursor:pointer';
+            row.onmouseenter = function () { row.style.background = 'var(--surface-alt,#f3f4f6)'; };
+            row.onmouseleave = function () { row.style.background = ''; };
+            var icon = document.createElement('span'); icon.textContent = e.isDirectory ? '📁' : '📄';
+            var name = document.createElement('span'); name.style.flex = '1'; name.style.wordBreak = 'break-all'; name.textContent = e.name;
+            var meta = document.createElement('span'); meta.style.cssText = 'font-size:11.5px;color:var(--text-muted);white-space:nowrap';
+            meta.textContent = e.isDirectory ? e.modified : (Math.max(1, Math.round(e.size / 1024)) + ' KB · ' + e.modified);
+            row.appendChild(icon); row.appendChild(name); row.appendChild(meta);
+            row.onclick = function () {
+                if (e.isDirectory) { sftpBrowseLoad(e.path); return; }
+                var input = document.getElementById('SampleFilePath');
+                input.value = e.path;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+                closeSftpBrowser();
+            };
+            list.appendChild(row);
+        });
+    } catch (ex) {
+        list.textContent = '';
+        sftpBrowseMsg('Request failed: ' + ex.message);
+    }
+}
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeSftpBrowser(); });
+
+// ── FileType → show/hide delimiter/sheet ─────────────────────
+(function () {
+    const ft = document.getElementById('FileType');
+    if (!ft) return;
+    ft.addEventListener('change', applyFileType);
+    applyFileType.call(ft);
+    function applyFileType() {
+        const val = this ? this.value : (ft ? ft.value : '');
+        // future: show/hide delimiter field based on CSV selection
+    }
+})();
+</script>
+<script>
+/* ── Live form validation (Package Settings) ───────────────────────────────────
+   Messages appear under each field while the user types / leaves a field, and for every field when Save is pressed. */
+(function () {
+    var form = document.getElementById('pkg-edit-form');
+    if (!form) return;
+
+    var st = document.createElement('style');
+    st.textContent =
+        '.pe-err{color:#b91c1c;font-size:11.5px;line-height:1.35;margin-top:1px}' +
+        '.pe-invalid{border-color:#dc2626!important;box-shadow:0 0 0 2px rgba(220,38,38,.12)!important}' +
+        '.pe-days.pe-invalid{border:1px solid #dc2626;border-radius:8px;padding:4px;box-shadow:0 0 0 2px rgba(220,38,38,.12)}' +
+        '#pe-val-summary{display:none;margin:0 0 14px;padding:11px 14px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;border-radius:9px;font-size:12.5px;line-height:1.5}' +
+        '#pe-val-summary a{color:#991b1b;text-decoration:underline;cursor:pointer;margin-right:10px;white-space:nowrap}';
+    document.head.appendChild(st);
+
+    var srvErr = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+        ViewData.ModelState.Where(x => x.Value != null && x.Value.Errors.Count > 0)
+            .ToDictionary(x => x.Key, x => (string.IsNullOrEmpty(x.Value.Errors[0].ErrorMessage) ? "Invalid value." : x.Value.Errors[0].ErrorMessage))));
+
+    function el(id) { return document.getElementById(id); }
+    function v(id) { var e = el(id); return e ? String(e.value || '').trim() : ''; }
+    var BAD_PATH = /[\\\u0000]/;
+    var BAD_NAME = /[\\\/:*?"<>|]/;
+    var BAD_SHEET = /[\[\]:*?\/\\]/;
+
+    var label = {
+        ClientId: 'Client', PackageName: 'Package Name', EffectiveTo: 'Effective To', Delimiter: 'Delimiter',
+        FileNamePattern: 'File Name Pattern', SampleFilePath: 'Sample File', SheetNameInbound: 'Sheet Name',
+        PickupDays: 'Days', PickupTime: 'Time', SftpHost: 'Host', SftpPort: 'Port', SftpUsername: 'Username',
+        SftpPickupFolder: 'Pickup Folder', SftpArchiveFolder: 'Archive Folder', SftpOutputFolder: 'Output Folder',
+        SftpTestPassword: 'Password', OutputFileName: 'Output File Name', OutputSheetName: 'Output Sheet Name'
+    };
+
+    function days() { return v('pickup-days-hidden'); }
+    function hostGiven() { return v('SftpHost') !== ''; }
+    function path(val, required, why) {
+        if (!val) return required ? why : '';
+        if (BAD_PATH.test(val)) return 'Use forward slashes (/), not backslashes.';
+        if (val.charAt(0) !== '/') return 'Start the path with / (for example /inbound/folder/).';
+        if (val.indexOf('//') >= 0) return 'Remove the double slash (//).';
+        return '';
+    }
+    function norm(p) { return p.replace(/\/+$/, '').toLowerCase(); }
+
+    var rules = [
+        ['ClientId', function () { return v('ClientId') ? '' : 'Select a client.'; }],
+        ['PackageName', function () {
+            var x = v('PackageName');
+            if (!x) return 'Package name is required.';
+            if (x.length < 3) return 'Use at least 3 characters.';
+            if (x.length > 100) return 'Keep the name under 100 characters.';
+            return '';
+        }],
+        ['EffectiveTo', function () {
+            var f = v('EffectiveFrom'), t = v('EffectiveTo');
+            return (f && t && t < f) ? 'Must be on or after Effective From.' : '';
+        }],
+        ['Delimiter', function () {
+            return (v('FileType') === 'CSV' && !v('Delimiter')) ? 'Choose the delimiter used in the CSV file.' : '';
+        }],
+        ['FileNamePattern', function () {
+            var x = v('FileNamePattern');
+            if (!x) return days() ? 'Required for scheduled pickup - it tells CDIM which files to take (e.g. Census-*.xlsx).' : '';
+            if (BAD_NAME.test(x.replace(/[*?]/g, ''))) return 'Contains characters not allowed in a file name.';
+            return '';
+        }],
+        ['SampleFilePath', function () {
+            var x = v('SampleFilePath');
+            var p = path(x, false, ''); if (p) return p;
+            if (x) {
+                var ft = v('FileType');
+                if (ft === 'Excel' && !/\.xlsx?$/i.test(x)) return 'An Excel sample file must end in .xls or .xlsx.';
+                if (ft === 'CSV' && !/\.(csv|txt|tsv)$/i.test(x)) return 'A CSV sample file must end in .csv or .txt.';
+            }
+            return '';
+        }],
+        ['SheetNameInbound', function () {
+            var x = v('SheetNameInbound');
+            if (v('FileType') !== 'Excel' || !x) return '';
+            if (x.length > 31) return 'Excel sheet names are limited to 31 characters.';
+            if (BAD_SHEET.test(x)) return 'Sheet names cannot contain  [ ] : * ? / \\';
+            return '';
+        }],
+        ['PickupDays', function () {
+            return (v('PickupTime') && !days()) ? 'Select at least one day for the pickup.' : '';
+        }],
+        ['PickupTime', function () {
+            return (days() && !v('PickupTime')) ? 'Choose the time the pickup should run.' : '';
+        }],
+        ['SftpHost', function () {
+            var x = v('SftpHost');
+            if (!x) return (days() || v('SftpPickupFolder') || v('SftpUsername')) ? 'Enter the SFTP host name or IP address.' : '';
+            if (/\s/.test(x)) return 'The host cannot contain spaces.';
+            if (/^[a-z]+:\/\//i.test(x)) return 'Enter only the host name (no sftp:// prefix).';
+            if (!/^[A-Za-z0-9]([A-Za-z0-9.\-]*[A-Za-z0-9])?$/.test(x)) return 'Enter a valid host name or IP address.';
+            return '';
+        }],
+        ['SftpPort', function () {
+            var x = v('SftpPort');
+            if (!x) return 'Enter the port (usually 22).';
+            if (!/^\d+$/.test(x) || +x < 1 || +x > 65535) return 'Port must be a number between 1 and 65535.';
+            return '';
+        }],
+        ['SftpUsername', function () {
+            var x = v('SftpUsername');
+            if (!x) return hostGiven() ? 'Enter the SFTP user name.' : '';
+            if (/\s/.test(x)) return 'The user name cannot contain spaces.';
+            return '';
+        }],
+        ['SftpPickupFolder', function () {
+            return path(v('SftpPickupFolder'), hostGiven() || !!days(), 'Enter the folder CDIM picks files up from.');
+        }],
+        ['SftpArchiveFolder', function () {
+            var x = v('SftpArchiveFolder'), p = path(x, false, ''); if (p) return p;
+            if (x && v('SftpPickupFolder') && norm(x) === norm(v('SftpPickupFolder')))
+                return 'Archive folder must be different from the pickup folder.';
+            return '';
+        }],
+        ['SftpOutputFolder', function () {
+            var x = v('SftpOutputFolder');
+            var p = path(x, hostGiven(), 'Enter the folder approved (scrubbed) files are saved to.'); if (p) return p;
+            if (x && v('SftpPickupFolder') && norm(x) === norm(v('SftpPickupFolder')))
+                return 'Output folder must be different from the pickup folder, or the output would be picked up again.';
+            return '';
+        }],
+        ['SftpTestPassword', function () {
+            var saved = el('SftpPwSavedFlag') && el('SftpPwSavedFlag').value === '1';
+            if (v('SftpAuthType') === 'Password' && hostGiven() && !saved && !v('SftpTestPassword'))
+                return keys.length
+                    ? 'Please enter the password again - it is cleared when the page reloads after a rejected save.'
+                    : 'Enter the SFTP password (it is saved encrypted when you press Save Changes).';
+            return '';
+        }],
+        ['OutputFileName', function () {
+            var x = v('OutputFileName');
+            if (!x) return '';
+            if (BAD_NAME.test(x)) return 'Contains characters not allowed in a file name.';
+            var f = v('OutputFormat');
+            if (f === 'Excel' && !/\.xlsx?$/i.test(x)) return 'An Excel output file name must end in .xlsx.';
+            if (f === 'CSV' && !/\.(csv|txt)$/i.test(x)) return 'A CSV output file name must end in .csv or .txt.';
+            return '';
+        }],
+        ['OutputSheetName', function () {
+            var x = v('OutputSheetName');
+            if (v('OutputFormat') !== 'Excel' || !x) return '';
+            if (x.length > 31) return 'Excel sheet names are limited to 31 characters.';
+            if (BAD_SHEET.test(x)) return 'Sheet names cannot contain  [ ] : * ? / \\';
+            return '';
+        }]
+    ];
+
+    var touched = {}, submitted = false;
+    var keys = Object.keys(srvErr);
+
+    function show(id, msg) {
+        var e = el(id); if (!e) return;
+        var host = e.closest('.pe-field') || e.parentNode;
+        var target = e.type === 'hidden' ? (host.querySelector('.pe-days') || e) : e;
+        var box = null;
+        host.querySelectorAll('.pe-err').forEach(function (b) { if (b.getAttribute('data-for') === id) box = b; });
+        if (msg) {
+            if (!box) { box = document.createElement('div'); box.className = 'pe-err'; box.setAttribute('data-for', id); host.appendChild(box); }
+            box.textContent = msg;
+            target.classList.add('pe-invalid');
+        } else {
+            if (box) box.remove();
+            target.classList.remove('pe-invalid');
+        }
+    }
+
+    var summary = document.createElement('div');
+    summary.id = 'pe-val-summary';
+    form.insertBefore(summary, form.firstChild);
+
+    function run() {
+        var bad = [];
+        rules.forEach(function (r) {
+            var id = r[0], msg = r[1]();
+            var visible = submitted || touched[id];
+            show(id, visible ? msg : '');
+            if (msg && submitted) bad.push(id);
+        });
+        if (submitted && bad.length) {
+            summary.innerHTML = '<b>' + bad.length + (bad.length === 1 ? ' field needs' : ' fields need') + ' attention before saving:</b><br>' +
+                bad.map(function (id) { return '<a data-go="' + id + '">' + (label[id] || id) + '</a>'; }).join('');
+            summary.style.display = 'block';
+        } else {
+            summary.style.display = 'none';
+        }
+        return bad;
+    }
+
+    function mark(e) {
+        var id = e.target && (e.target.id || '');
+        if (id) touched[id] = true;
+        // related fields are shown as soon as either side has been touched
+        if (id === 'EffectiveFrom') touched.EffectiveTo = touched.EffectiveTo || !!v('EffectiveTo');
+        if (id === 'FileType') { touched.Delimiter = true; touched.SampleFilePath = touched.SampleFilePath || !!v('SampleFilePath'); }
+        if (id === 'OutputFormat') touched.OutputFileName = touched.OutputFileName || !!v('OutputFileName');
+        if (id === 'SftpHost') { touched.SftpUsername = touched.SftpUsername || !!v('SftpUsername'); }
+        run();
+    }
+    form.addEventListener('input', mark);
+    form.addEventListener('change', mark);
+    form.addEventListener('blur', mark, true);
+
+    // day buttons (the hidden field is updated by the existing toggleDay handler)
+    form.querySelectorAll('.pe-day-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+            setTimeout(function () { touched.PickupDays = true; touched.PickupTime = true; run(); }, 0);
+        });
+    });
+
+    summary.addEventListener('click', function (e) {
+        var id = e.target && e.target.getAttribute && e.target.getAttribute('data-go');
+        if (!id) return;
+        var t = el(id); if (!t) return;
+        var f = t.type === 'hidden' ? (t.closest('.pe-field') || t) : t;
+        f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (t.focus && t.type !== 'hidden') t.focus();
+    });
+
+    form.addEventListener('submit', function (e) {
+        submitted = true;
+        var bad = run();
+        if (bad.length) {
+            e.preventDefault();
+            summary.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            var first = el(bad[0]);
+            if (first && first.type !== 'hidden' && first.focus) setTimeout(function () { first.focus({ preventScroll: true }); }, 350);
+        }
+    }, true);
+
+    // errors sent back by the server are shown on the matching fields too
+    if (keys.length) {
+        keys.forEach(function (k) { touched[k] = true; });   // only the fields the server rejected, not the password
+        run();
+        keys.forEach(function (k) {
+            var has = rules.some(function (r) { return r[0] === k; });
+            if (!has && el(k)) show(k, srvErr[k]);
+        });
+    }
+})();
+</script>
+}

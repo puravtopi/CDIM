@@ -1,0 +1,110 @@
+@model AddClientViewModel
+@{ ViewData["Title"] = "Add Client"; }
+
+<div class="form-page">
+    <div class="form-header">
+        <a asp-action="Index" class="back-link">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            Back to Clients
+        </a>
+        <h1 class="form-title">Add New Client</h1>
+        <p class="form-sub">Register a new client and configure their initial (default) package.</p>
+    </div>
+
+    <form asp-action="Add" method="post" class="client-form">
+        @Html.AntiForgeryToken()
+
+        <div class="form-card">
+            <h2 class="section-heading">Client Details</h2>
+            <p class="section-hint">You can add more packages after the client is created using the Packages screen.</p>
+            <div class="form-row">
+                <div class="form-group">
+                    <label asp-for="Name" class="form-label"></label>
+                    <input asp-for="Name" class="form-control" placeholder="e.g. Acme Corporation" autocomplete="off" />
+                    <span asp-validation-for="Name" class="field-error"></span>
+                </div>
+                <div class="form-group" style="display:none">
+                    <label asp-for="PackageName" class="form-label"></label>
+                    <input asp-for="PackageName" class="form-control" placeholder="e.g. AcmeCensus2024" autocomplete="off" />
+                    <span asp-validation-for="PackageName" class="field-error"></span>
+                    <p class="field-hint">Unique identifier used in file processing pipelines.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-card" style="display:none">
+            <h2 class="section-heading">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:.3rem">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                </svg>
+                Initial Package — SFTP Configuration
+            </h2>
+            <p class="section-hint">Absolute paths on the SFTP server for this package. This package will be set as default.</p>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label asp-for="SftpInboundPath" class="form-label"></label>
+                    <div class="path-input-wrap">
+                        <span class="path-prefix">/</span>
+                        <input asp-for="SftpInboundPath" class="form-control path-input"
+                               placeholder="inbound/acme/" autocomplete="off" />
+                    </div>
+                    <span asp-validation-for="SftpInboundPath" class="field-error"></span>
+                    <p class="field-hint">Incoming census files are read from this path.</p>
+                </div>
+                <div class="form-group">
+                    <label asp-for="SftpOutboundPath" class="form-label"></label>
+                    <div class="path-input-wrap">
+                        <span class="path-prefix">/</span>
+                        <input asp-for="SftpOutboundPath" class="form-control path-input"
+                               placeholder="outbound/acme/" autocomplete="off" />
+                    </div>
+                    <span asp-validation-for="SftpOutboundPath" class="field-error"></span>
+                    <p class="field-hint">Processed files are written back to this path.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary">Create Client</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}
+
+<style>
+.form-page      { max-width:860px; }
+.form-header    { margin-bottom:1.5rem; }
+.back-link      { display:inline-flex; align-items:center; gap:.35rem; color:var(--primary,#003049); font-size:.875rem; text-decoration:none; margin-bottom:.75rem; }
+.back-link:hover{ text-decoration:underline; }
+.form-title     { font-size:1.35rem; font-weight:700; margin:0 0 .2rem; }
+.form-sub       { color:var(--text-muted,#6b7280); font-size:.875rem; margin:0; }
+
+.form-card      { background:var(--surface,#fff); border:1px solid var(--border,#e5e7eb); border-radius:.6rem; padding:1.5rem; margin-bottom:1.25rem; }
+.section-heading{ display:flex; align-items:center; font-size:.8rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--text-muted,#6b7280); margin:0 0 .4rem; }
+.section-hint   { font-size:.8rem; color:var(--text-muted,#6b7280); margin:0 0 1rem; }
+
+.form-row       { display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; }
+@@media(max-width:600px){ .form-row { grid-template-columns:1fr; } }
+.form-group     { display:flex; flex-direction:column; gap:.35rem; }
+.form-label     { font-size:.8rem; font-weight:600; color:var(--text,#111); }
+.form-control   { padding:.5rem .75rem; border:1px solid var(--border,#e5e7eb); border-radius:.4rem; font-size:.875rem; background:var(--surface,#fff); color:var(--text,#111); width:100%; box-sizing:border-box; }
+.form-control:focus { outline:none; border-color:var(--primary,#003049); box-shadow:0 0 0 2px rgba(0,48,73,.1); }
+.field-error    { color:#dc2626; font-size:.75rem; }
+.field-hint     { color:var(--text-muted,#6b7280); font-size:.75rem; margin:0; }
+
+.path-input-wrap{ display:flex; align-items:center; border:1px solid var(--border,#e5e7eb); border-radius:.4rem; overflow:hidden; background:var(--surface,#fff); }
+.path-prefix    { padding:.5rem .6rem; font-size:.875rem; font-family:ui-monospace,monospace; color:var(--text-muted,#6b7280); background:var(--surface-alt,#f9fafb); border-right:1px solid var(--border,#e5e7eb); flex-shrink:0; }
+.path-input     { border:none !important; border-radius:0 !important; font-family:ui-monospace,monospace; }
+.path-input:focus { box-shadow:none !important; }
+.path-input-wrap:focus-within { outline:2px solid var(--primary,#003049); outline-offset:-1px; }
+
+.form-actions   { display:flex; gap:.75rem; justify-content:flex-end; }
+.btn-secondary  { background:var(--surface,#fff); border:1px solid var(--border,#e5e7eb); color:var(--text,#111); }
+</style>

@@ -1,0 +1,258 @@
+@using CDIM.Core.Interfaces.Services
+@using CDIM.Core.Models
+@model ActivityDetailData
+@{
+    var currentUser = ViewData["CurrentUser"] as string ?? string.Empty;
+    var now = DateTime.UtcNow;
+
+    string Pct(double v, int dp) => v.ToString("F" + dp, System.Globalization.CultureInfo.InvariantCulture) + "%";
+    double Of(int n) => Model.TotalRows > 0 ? (double)n / Model.TotalRows * 100 : 0;
+    string Initials(string n)
+    {
+        var p = (n ?? "").Split(new[] { ' ', '.', '@' }, StringSplitOptions.RemoveEmptyEntries);
+        return p.Length == 0 ? "?" : (p.Length == 1 ? p[0][..Math.Min(2, p[0].Length)] : p[0][..1] + p[^1][..1]).ToUpperInvariant();
+    }
+    string Role(string r) => System.Text.RegularExpressions.Regex.Replace(r ?? "", "(?<=[a-z])(?=[A-Z])", " ");
+
+    // pipeline: Pickup · Decrypt · Parse · Validate · Convert · Generate · Deliver
+    var steps = new[] { "Pickup", "Decrypt", "Parse", "Validate", "Convert", "Generate", "Deliver" };
+    int activeIdx = Model.Status switch
+    {
+        FileRunStatus.Approved  => 6,
+        FileRunStatus.Delivered => -1,
+        _                       => 3
+    };
+    bool failed = Model.Status is FileRunStatus.Rejected or FileRunStatus.Failed;
+    string activeMark = failed ? "✕" : Model.Status == FileRunStatus.Approved ? "7" : "!";
+
+    string badge = Model.Status switch
+    {
+        FileRunStatus.PendingApproval => "<span class=\"badge pending\">Awaiting Approval</span>",
+        FileRunStatus.Approved or FileRunStatus.Delivered => "<span class=\"badge success\">Completed</span>",
+        FileRunStatus.Rejected => "<span class=\"badge danger\">Rejected</span>",
+        FileRunStatus.Failed   => "<span class=\"badge danger\">Failed</span>",
+        _ => "<span class=\"badge inactive\">Processing</span>"
+    };
+
+    int warnRules = Model.Rules.Count(r => r.Severity == "Warning");
+    double cleanP = Of(Model.CleanRows), warnP = Of(Model.WarningOnlyRows), critP = Of(Model.CriticalRows);
+    var heldHrs = Model.HeldSince.HasValue ? Math.Max(0, (int)(now - Model.HeldSince.Value).TotalHours) : 0;
+}
+
+<a class="sum-back" asp-controller="Dashboard" asp-action="Index">← Dashboard</a>
+
+@* Status banner *@
+@if (Model.Status == FileRunStatus.PendingApproval)
+{
+    <div class="alert warning">
+        <span>⏸</span>
+        <div><strong>Processing held: awaiting Process Manager approval.</strong> @Model.CriticalRows.ToString("N0") of @Model.TotalRows.ToString("N0") rows (@Pct(critP, 1)) failed a critical rule.@(Model.Notify.Count > 0 ? " Notified: " + string.Join(", ", Model.Notify) + "." : "")</div>
+    </div>
+}
+else if (Model.Status is FileRunStatus.Approved or FileRunStatus.Delivered)
+{
+    <div class="alert success">
+        <span>✓</span>
+        <div><strong>Processing complete.</strong> @(Model.ReviewedBy != null ? "Approved by " + Model.ReviewedBy + ". " : "")@Model.CleanRows.ToString("N0") of @Model.TotalRows.ToString("N0") rows were written to the output file.</div>
+    </div>
+}
+else if (Model.Status == FileRunStatus.Rejected)
+{
+    <div class="alert danger">
+        <span>✕</span>
+        <div><strong>Processing rejected.</strong> @(Model.ReviewedBy != null ? "Rejected by " + Model.ReviewedBy + ". " : "")@Model.RejectReason</div>
+    </div>
+}
+else if (Model.Status == FileRunStatus.Failed)
+{
+    <div class="alert danger"><span>✕</span><div><strong>Processing failed.</strong> The file could not be processed.</div></div>
+}
+
+@* Pipeline + Process Info *@
+<div class="panel" id="procInfo">
+    <div class="panel-body" style="padding-bottom:6px">
+        <div class="step-indicator">
+            @for (int i = 0; i < steps.Length; i++)
+            {
+                var cls = activeIdx == -1 || i < activeIdx ? "done" : i == activeIdx ? (failed ? "fail" : "active") : "";
+                var mark = cls == "done" ? "✓" : i == activeIdx ? activeMark : (i + 1).ToString();
+                <div class="step-node @cls"><div class="step-circle">@mark</div> <span>@steps[i]</span></div>
+                @if (i < steps.Length - 1)
+                {
+                    <div class="step-line @(activeIdx == -1 || i < activeIdx ? "done" : "")"></div>
+                }
+            }
+        </div>
+    </div>
+    <div class="proc-toggle" id="procToggle" role="button" tabindex="0" aria-expanded="false" aria-controls="procBody">
+        <span class="chev">▸</span>
+        <span class="proc-label">Process Info</span>
+        <span class="proc-summary">@Model.ActivityId · @Model.ClientName · @Model.PackageName · @Model.TotalRows.ToString("N0") rows</span>
+    </div>
+    <div class="panel-body" id="procBody" style="display:none;padding-top:4px">
+        <div class="act-meta">
+            <div><span style="color:var(--text-muted)">Activity ID</span><br><strong>@Model.ActivityId</strong></div>
+            <div><span style="color:var(--text-muted)">Client</span><br><strong>@Model.ClientName</strong></div>
+            <div><span style="color:var(--text-muted)">Package</span><br><strong>@Model.PackageName</strong></div>
+            <div><span style="color:var(--text-muted)">Status</span><br>@Html.Raw(badge)</div>
+            <div class="span2"><span style="color:var(--text-muted)">Source File</span><br><strong>@Model.FileName</strong></div>
+            <div><span style="color:var(--text-muted)">Source</span><br><strong>Manual Upload · @Model.UploadedBy</strong></div>
+            <div><span style="color:var(--text-muted)">Records</span><br><strong>@Model.TotalRows.ToString("N0") rows</strong></div>
+            <div><span style="color:var(--text-muted)">Received</span><br><strong>@Model.ReceivedAt.ToString("MMM d, yyyy HH:mm")</strong></div>
+            @if (Model.Status == FileRunStatus.PendingApproval && Model.HeldSince.HasValue)
+            {
+                <div><span style="color:var(--text-muted)">Held Since</span><br><strong>@Model.HeldSince.Value.ToString("MMM d, yyyy HH:mm") (@heldHrs @(heldHrs == 1 ? "hr" : "hrs"))</strong></div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="tab-bar" id="actTabs">
+    <div class="tab active" data-tab="0">Validation Summary</div>
+    <div class="tab" data-tab="1">Comments <span class="badge inactive">@Model.Comments.Count</span></div>
+</div>
+
+@* TAB 0: VALIDATION SUMMARY *@
+<div id="actTab0">
+    <div class="stat-grid">
+        <div class="stat-card"><span class="stat-label">Rows Read</span><span class="stat-value">@Model.TotalRows.ToString("N0")</span><span class="stat-delta" style="color:var(--text-muted)">Data rows, header excluded</span></div>
+        <div class="stat-card"><span class="stat-label">Clean Rows</span><span class="stat-value" style="color:var(--success)">@Model.CleanRows.ToString("N0")</span><span class="stat-delta up">@Pct(cleanP, 1) of file</span></div>
+        <div class="stat-card"><span class="stat-label">Warning Only</span><span class="stat-value" style="color:var(--warn)">@Model.WarningOnlyRows.ToString("N0")</span><span class="stat-delta pending">@Pct(warnP, 1) · written, cells flagged</span></div>
+        <div class="stat-card"><span class="stat-label">Critical Rows</span><span class="stat-value" style="color:var(--danger)">@Model.CriticalRows.ToString("N0")</span><span class="stat-delta danger">@Pct(critP, 1) · @(Model.Status == FileRunStatus.PendingApproval ? "file held" : "not written")</span></div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <div><h2>Record Breakdown</h2><div class="panel-sub">Each record is counted once: clean, warning only or critical</div></div>
+        </div>
+        <div class="panel-body">
+            <div class="mix-bar">
+                <span style="width:@Pct(cleanP, 1);background:var(--success)"></span>
+                <span style="width:@Pct(warnP, 1);background:var(--accent)"></span>
+                <span style="width:@Pct(critP, 1);background:var(--danger)"></span>
+            </div>
+            <div class="legend">
+                <span><i style="background:var(--success)"></i>Clean @Model.CleanRows.ToString("N0")</span>
+                <span><i style="background:var(--accent)"></i>Warning only @Model.WarningOnlyRows.ToString("N0")</span>
+                <span><i style="background:var(--danger)"></i>Critical @Model.CriticalRows.ToString("N0")</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <div>
+                <h2>Issues by Rule</h2>
+                <div class="panel-sub">One line per rule, never per record · sorted by severity, then rows affected</div>
+            </div>
+            <div class="panel-actions" style="display:flex;align-items:center;gap:12px">
+                <label class="warn-toggle-label" id="warnLabel">
+                    <div class="toggle on" id="warnToggle"></div>Show warnings <span id="warnCount" style="font-weight:400">(@warnRules @(warnRules == 1 ? "rule" : "rules"))</span>
+                </label>
+                <a class="btn btn-ghost btn-sm" asp-action="ActivityReport" asp-route-id="@Model.FileRunId">⬇ Download Report</a>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Rule</th><th>Field</th><th>Severity</th>
+                        <th class="num">Rows</th><th class="num">% of File</th><th class="num">Report</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Rules)
+                    {
+                        <tr @(r.Severity == "Warning" ? Html.Raw("data-sev=\"warning\"") : null)>
+                            <td><strong>@r.Code</strong><br><span style="font-size:12px;color:var(--text-muted)">@r.Description</span></td>
+                            <td>@r.Field</td>
+                            <td><span class="badge @(r.Severity == "Warning" ? "pending" : "danger")">@r.Severity</span></td>
+                            <td class="num">@r.Rows.ToString("N0")</td>
+                            <td class="num">@Pct(Of(r.Rows), 2)</td>
+                            <td class="num"><a class="btn btn-ghost btn-sm" asp-action="ActivityReport" asp-route-id="@Model.FileRunId" asp-route-rule="@r.Code" title="Rows that failed this rule, with the value received and the message">⬇ Rule Report</a></td>
+                        </tr>
+                    }
+                    @if (Model.Rules.Count == 0)
+                    {
+                        <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:22px">No rule issues recorded for this activity.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="scale-note">Counts are stored when validation finishes, so this panel loads the same for 1 row or 500,000.</div>
+    </div>
+</div>
+
+@* TAB 1: COMMENTS *@
+<div id="actTab1" style="display:none">
+    <div class="panel" id="comments">
+        <div class="panel-header">
+            <h2>Comments</h2>
+            <div class="panel-sub">Visible to all assigned users on this package</div>
+        </div>
+        <div class="panel-body">
+            @foreach (var c in Model.Comments)
+            {
+                var mine = string.Equals(c.UserName, currentUser, StringComparison.OrdinalIgnoreCase);
+                <div class="comment">
+                    <div class="comment-avatar" @(mine ? null : Html.Raw("style=\"background:var(--accent-dark)\""))>@Initials(c.UserName)</div>
+                    <div class="comment-bubble">
+                        <div class="comment-meta"><strong>@c.UserName</strong> · @Role(c.UserRole) · @c.CreatedAt.ToString("MMM d, yyyy HH:mm")</div>
+                        <div class="comment-text">@c.Body</div>
+                        @if (mine)
+                        {
+                            <form method="post" asp-action="DeleteComment" class="comment-actions" onsubmit="return confirm('Delete this comment?')">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@Model.FileRunId" />
+                                <input type="hidden" name="commentId" value="@c.CommentId" />
+                                <button type="submit">Delete</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            }
+            <form method="post" asp-action="PostComment" style="margin-top:16px">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.FileRunId" />
+                <div class="field">
+                    <label>Add a comment</label>
+                    <textarea name="body" rows="3" maxlength="2000" required placeholder="Write a comment visible to all assigned users on this package..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Post Comment</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var info = document.getElementById('procInfo'), tg = document.getElementById('procToggle'), body = document.getElementById('procBody');
+    function toggleInfo() {
+        var open = body.style.display === 'none';
+        body.style.display = open ? '' : 'none';
+        info.classList.toggle('open', open);
+        tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    tg.addEventListener('click', toggleInfo);
+    tg.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleInfo(); } });
+
+    function tab(n) {
+        document.querySelectorAll('#actTabs .tab').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-tab') === String(n)); });
+        document.getElementById('actTab0').style.display = n === 0 ? '' : 'none';
+        document.getElementById('actTab1').style.display = n === 1 ? '' : 'none';
+    }
+    document.querySelectorAll('#actTabs .tab').forEach(function (t) {
+        t.addEventListener('click', function () { tab(+t.getAttribute('data-tab')); });
+    });
+    if (location.hash === '#comments') tab(1);
+
+    var tgl = document.getElementById('warnToggle');
+    document.getElementById('warnLabel').addEventListener('click', function () {
+        tgl.classList.toggle('on');
+        var show = tgl.classList.contains('on');
+        document.querySelectorAll('tr[data-sev="warning"]').forEach(function (r) { r.style.display = show ? '' : 'none'; });
+    });
+})();
+</script>
+}

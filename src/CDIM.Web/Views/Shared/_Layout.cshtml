@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@(ViewData["Title"] != null ? ViewData["Title"] + " — CDIM" : "CDIM · Census Data Import")</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Lexend+Deca:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/cdim.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/common.css" asp-append-version="true" />
+    @RenderSection("Styles", required: false)
+</head>
+<body>
+@{
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString()?.ToLower();
+    var pendingApprovals = ViewData["PendingApprovals"] as int? ?? 0;
+    // Menu follows the signed-in user's role (same rules as the controllers' [Authorize])
+    var canProcess  = User.IsInRole("Admin") || User.IsInRole("PackageManager") || User.IsInRole("Processor");
+    var canApprove  = User.IsInRole("Admin") || User.IsInRole("ProcessManager");
+    var canConfig   = User.IsInRole("Admin") || User.IsInRole("PackageManager");
+    var canUsers    = User.IsInRole("Admin") || User.IsInRole("ProcessManager");
+}
+<div class="app-shell">
+    <!-- ── SIDEBAR ── -->
+    <nav class="sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-icon">📋</div>
+            <div>
+                <div class="brand-name">CDIM</div>
+                <div class="brand-sub">Census Data Import</div>
+            </div>
+        </div>
+        <div class="sidebar-nav">
+          @*   <span class="nav-section">Main</span> *@
+            <a asp-controller="Dashboard" asp-action="Index"
+               class="nav-item @(ctrl == "dashboard" ? "active" : "")">
+                <span class="nav-icon">🏠</span> Dashboard
+            </a>
+            @if (canProcess)
+            {
+            <a asp-controller="FileProcessing" asp-action="Index"
+               class="nav-item @(ctrl == "fileprocessing" ? "active" : "")">
+                <span class="nav-icon">📂</span> File Processing
+            </a>
+            }
+            @if (canApprove)
+            {
+            <a asp-controller="Approval" asp-action="Index"
+               class="nav-item @(ctrl == "approval" ? "active" : "")">
+                <span class="nav-icon">✅</span> Approvals
+                @if (pendingApprovals > 0)
+                {
+                    <span class="nav-badge">@pendingApprovals</span>
+                }
+            </a>
+            }
+          @*   <span class="nav-section">Config</span> *@
+            @if (canConfig)
+            {
+            <a asp-controller="PackageConfig" asp-action="Index"
+               class="nav-item @(ctrl == "packageconfig" ? "active" : "")">
+                <span class="nav-icon">⚙️</span> Package Config
+            </a>
+            }
+            @if (canUsers)
+            {
+            <a asp-controller="Users" asp-action="Index"
+               class="nav-item @(ctrl == "users" ? "active" : "")">
+                <span class="nav-icon">👥</span> Users
+            </a>
+            }
+            @if (User.IsInRole("Admin"))
+            {
+                <a asp-controller="Clients" asp-action="Index"
+                   class="nav-item @(ctrl == "clients" ? "active" : "")">
+                    <span class="nav-icon">🏢</span> Clients
+                </a>
+            }
+          @*   <a asp-controller="Reports" asp-action="Index"
+               class="nav-item @(ctrl == "reports" ? "active" : "")">
+                <span class="nav-icon">📊</span> Reports
+            </a> *@
+        </div>
+        <div class="sidebar-footer">
+            <div class="sidebar-user">
+                <div class="user-avatar" id="sidebar-avatar">
+                    @(User.Identity?.Name?.Substring(0, 2).ToUpper() ?? "?")
+                </div>
+                <div>
+                    <span class="user-name">@User.Identity?.Name</span>
+                    <span class="user-role">@ViewData["UserRole"]</span>
+                </div>
+            </div>
+            <form method="post" asp-controller="Auth" asp-action="Logout" style="margin:0">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="logout-link">⬛ Sign out</button>
+            </form>
+        </div>
+    </nav>
+
+    <!-- ── MAIN AREA ── -->
+    <div class="main-area">
+        <header class="topbar">
+            <span class="topbar-title">@ViewData["Title"]</span>
+            <div class="topbar-right">
+                @if (ViewData["TopbarExtra"] != null)
+                {
+                    @Html.Raw(ViewData["TopbarExtra"])
+                }
+                <div class="notif-wrap" id="notif-wrap">
+                    <button type="button" class="notif-btn" id="notif-btn" title="Notifications">
+                        🔔@if (pendingApprovals > 0) { <span class="notif-dot"></span> }
+                        <span class="notif-count" id="notif-count" style="display:none"></span>
+                    </button>
+                    <div class="notif-panel" id="notif-panel" style="display:none">
+                        <div class="notif-head">
+                            <strong>Notifications</strong>
+                            <button type="button" class="notif-markall" id="notif-markall">Mark all as read</button>
+                        </div>
+                        <div class="notif-list" id="notif-list"><div class="notif-empty">Loading…</div></div>
+                        <a class="notif-all" href="@Url.Action("AllNotifications", "Dashboard")">View all notifications →</a>
+                    </div>
+                </div>
+                <div class="user-avatar" style="width:32px;height:32px;font-size:12px">
+                    @(User.Identity?.Name?.Substring(0, 2).ToUpper() ?? "?")
+                </div>
+            </div>
+        </header>
+
+        <main class="content">
+            @* TempData alerts *@
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert success" data-auto-dismiss="5000">✅ @TempData["Success"]</div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert danger">⚠ @TempData["Error"]</div>
+            }
+            @if (TempData["Warning"] != null)
+            {
+                <div class="alert warning">⚠ @TempData["Warning"]</div>
+            }
+
+            @RenderBody()
+        </main>
+    </div>
+</div>
+
+<style>
+    /* ── Notification tray ── */
+    /* ── confirmation dialog (replaces the browser's confirm box) ── */
+    .cdim-cf-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 5000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .cdim-cf { background: var(--panel,#fff); color: var(--text,#111827); width: 100%; max-width: 460px; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 48px rgba(0,0,0,.28); }
+    .cdim-cf-head { display: flex; align-items: center; gap: 10px; padding: 16px 22px; font-weight: 700; font-size: 15px; border-bottom: 1px solid var(--border,#e3e7ed); background: #eff6ff; color: #1e3a8a; }
+    .cdim-cf.danger .cdim-cf-head { background: #fef2f2; color: #991b1b; border-bottom-color: #fecaca; }
+    .cdim-cf-head svg { flex-shrink: 0; }
+    .cdim-cf-body { padding: 20px 22px; font-size: 13.5px; line-height: 1.55; word-break: break-word; }
+    .cdim-cf-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 0 22px 20px; }
+    .cdim-cf-btn { border: 1px solid var(--border,#d5dbe3); background: var(--panel,#fff); color: var(--text,#111827); border-radius: 8px; padding: 9px 20px; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; }
+    .cdim-cf-btn:hover { background: var(--bg,#f3f4f6); }
+    .cdim-cf-btn.ok { background: #0f2f4a; border-color: #0f2f4a; color: #fff; min-width: 84px; }
+    .cdim-cf-btn.ok:hover { background: #0b2438; }
+    .cdim-cf.danger .cdim-cf-btn.ok { background: #dc2626; border-color: #dc2626; }
+    .cdim-cf.danger .cdim-cf-btn.ok:hover { background: #b91c1c; }
+    .cdim-cf-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+    .notif-wrap  { position: relative; }
+    .notif-toasts { position: fixed; right: 18px; bottom: 18px; z-index: 3000; display: flex; flex-direction: column; gap: 8px; width: 340px; max-width: 92vw; }
+    .notif-toast { background: var(--surface,#fff); color: var(--text,#111827); border: 1px solid var(--border,#e3e7ed); border-left: 4px solid #2563eb;
+                   border-radius: 8px; padding: 10px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.18); cursor: pointer; transition: opacity .4s; animation: notifIn .25s ease-out; }
+    .notif-toast .tt { font-weight: 600; font-size: 13px; }
+    .notif-toast .tm { font-size: 12px; color: var(--text-muted,#6b7280); margin-top: 2px; word-break: break-word; }
+    @@keyframes notifIn { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .notif-count { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
+                   background: #dc2626; color: #fff; font-size: 10px; font-weight: 700; line-height: 17px; text-align: center; box-sizing: border-box; }
+    .notif-panel { position: absolute; right: 0; top: calc(100% + 8px); width: 400px; max-width: 92vw; z-index: 2000;
+                   background: var(--panel,#fff); border: 1px solid var(--border,#e3e7ed); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.18); overflow: hidden; }
+    .notif-head  { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border,#e3e7ed); font-size: 13px; }
+    .notif-markall { background: none; border: none; color: var(--primary,#2563eb); font-size: 12px; cursor: pointer; }
+    .notif-list  { max-height: 440px; overflow-y: auto; }
+    .notif-all   { display: block; text-align: center; padding: 10px; font-size: 12.5px; font-weight: 600; color: var(--primary,#2563eb); text-decoration: none; border-top: 1px solid var(--border,#e3e7ed); }
+    .notif-all:hover { background: var(--bg,#f3f4f6); }
+    .notif-empty { padding: 22px; text-align: center; color: var(--text-muted,#6b7280); font-size: 13px; }
+    .notif-item  { display: flex; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border,#e3e7ed); cursor: pointer; font-size: 12.5px; }
+    .notif-item:hover { background: var(--bg,#f3f4f6); }
+    .notif-item.unread { background: rgba(37,99,235,.06); }
+    .notif-item .ico { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; }
+    .notif-item .ttl { font-weight: 600; color: var(--text,#111827); word-break: break-word; }
+    .notif-item .msg { color: var(--text-muted,#6b7280); margin-top: 2px; word-break: break-word; }
+    .notif-item .meta{ color: var(--text-muted,#9ca3af); font-size: 11px; margin-top: 3px; }
+
+    /* ── Icon action buttons — shared across all list views ── */
+    .btn-icon {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 30px; height: 30px; padding: 0;
+        border-radius: .375rem; border: 1px solid var(--border,#e3e7ed);
+        background: transparent; color: var(--text,#374151);
+        cursor: pointer; text-decoration: none; flex-shrink: 0;
+        transition: background .15s, color .15s, border-color .15s;
+    }
+    .btn-icon:hover                   { background: #f3f4f6; }
+    .btn-icon.icon-danger             { color: #dc2626; border-color: #fca5a5; }
+    .btn-icon.icon-danger:hover       { background: #fef2f2; }
+    .btn-icon.icon-success            { color: #16a34a; border-color: #bbf7d0; }
+    .btn-icon.icon-success:hover      { background: #f0fdf4; }
+    .btn-icon.icon-warning            { color: #d97706; border-color: #fcd34d; }
+    .btn-icon.icon-warning:hover      { background: #fffbeb; }
+    .btn-icon svg                     { pointer-events: none; }
+</style>
+<script>
+(function () {
+    var btn = document.getElementById('notif-btn');
+    if (!btn) return;
+    var panel = document.getElementById('notif-panel'), list = document.getElementById('notif-list'), count = document.getElementById('notif-count');
+    var colors = { success: '#16a34a', warning: '#d97706', error: '#dc2626', info: '#2563eb' };
+
+    function ago(iso) {
+        var s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+        if (s < 60) return 'just now';
+        if (s < 3600) return Math.floor(s / 60) + ' min ago';
+        if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+        return new Date(iso).toLocaleDateString() + ' ' + new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    function token() { var t = document.querySelector('input[name="__RequestVerificationToken"]'); return t ? t.value : ''; }
+    function mark(id) {
+        var fd = new FormData();
+        if (id) fd.append('id', id);
+        fd.append('__RequestVerificationToken', token());
+        return fetch('/Dashboard/MarkNotificationsRead', { method: 'POST', body: fd }).catch(function () {});
+    }
+
+    // ── live toast for notifications that arrive while the user is logged in ──
+    var lastSeenId = null;
+    function toast(n) {
+        var host = document.getElementById('notif-toasts');
+        if (!host) { host = document.createElement('div'); host.id = 'notif-toasts'; host.className = 'notif-toasts'; document.body.appendChild(host); }
+        var t = document.createElement('div'); t.className = 'notif-toast';
+        t.style.borderLeftColor = colors[n.severity] || colors.info;
+        var a = document.createElement('div'); a.className = 'tt'; a.textContent = n.title; t.appendChild(a);
+        if (n.message) { var b = document.createElement('div'); b.className = 'tm'; b.textContent = n.message; t.appendChild(b); }
+        t.onclick = function () { t.remove(); if (n.link) window.location.href = n.link; else { panel.style.display = ''; load(); } };
+        host.appendChild(t);
+        setTimeout(function () { t.style.opacity = '0'; setTimeout(function () { t.remove(); }, 400); }, 8000);
+        while (host.children.length > 4) host.removeChild(host.firstChild);
+    }
+    function announce(data) {
+        var maxId = data.items.reduce(function (m, n) { return Math.max(m, n.id); }, 0);
+        if (lastSeenId === null) { lastSeenId = maxId; return; }          // first load: no pop-ups for old items
+        data.items.filter(function (n) { return n.id > lastSeenId && !n.isRead; })
+                  .sort(function (a, b) { return a.id - b.id; }).forEach(toast);
+        if (maxId > lastSeenId) { lastSeenId = maxId; document.dispatchEvent(new CustomEvent('cdim:notifications', { detail: data })); }
+    }
+
+    function render(data) {
+        announce(data);
+        count.style.display = data.unread > 0 ? '' : 'none';
+        count.textContent = data.unread > 99 ? '99+' : data.unread;
+        list.textContent = '';
+        if (!data.items.length) {
+            var e = document.createElement('div'); e.className = 'notif-empty'; e.textContent = 'No notifications yet.'; list.appendChild(e); return;
+        }
+        data.items.forEach(function (n) {
+            var row = document.createElement('div'); row.className = 'notif-item' + (n.isRead ? '' : ' unread');
+            var dot = document.createElement('span'); dot.className = 'ico'; dot.style.background = colors[n.severity] || colors.info;
+            var body = document.createElement('div'); body.style.minWidth = '0';
+            var t = document.createElement('div'); t.className = 'ttl'; t.textContent = n.title;
+            body.appendChild(t);
+            if (n.message) { var m = document.createElement('div'); m.className = 'msg'; m.textContent = n.message; body.appendChild(m); }
+            var meta = document.createElement('div'); meta.className = 'meta'; meta.textContent = (n.source ? n.source + ' · ' : '') + ago(n.createdAt);
+            body.appendChild(meta);
+            row.appendChild(dot); row.appendChild(body);
+            row.onclick = function () {
+                mark(n.id).then(function () { if (n.link) window.location.href = n.link; else load(); });
+            };
+            list.appendChild(row);
+        });
+    }
+
+    function load() {
+        return fetch('/Dashboard/Notifications?take=10&_=' + Date.now(),
+                     { cache: 'no-store', credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+            .then(function (r) {
+                var ct = r.headers.get('content-type') || '';
+                if (!r.ok || r.redirected || ct.indexOf('json') < 0) { console.warn('CDIM notifications: unexpected response', r.status, r.url); return null; }
+                return r.json();
+            })
+            .then(function (d) { if (d) render(d); })
+            .catch(function (e) { console.warn('CDIM notifications: poll failed', e); });
+    }
+    window.cdimLoadNotifications = load;
+
+    btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        panel.style.display = panel.style.display === 'none' ? '' : 'none';
+        if (panel.style.display !== 'none') load();
+    });
+    document.addEventListener('click', function (ev) { if (!document.getElementById('notif-wrap').contains(ev.target)) panel.style.display = 'none'; });
+    document.getElementById('notif-markall').addEventListener('click', function () { mark(0).then(load); });
+
+    load();
+    // real-time: check every 10 seconds while the tab is visible, and immediately when the user comes back to it
+    setInterval(function () { load(); }, 10000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
+    window.addEventListener('focus', load);
+})();
+</script>
+<script>
+/* Confirmation dialog: window.cdimConfirm(message, {title, okText, cancelText, danger}) -> Promise<boolean>.
+   It also takes over every  onclick/onsubmit="return confirm('...')"  and  data-confirm="..."  in the views,
+   so no screen shows the browser's own confirm box. */
+(function () {
+    var open = false;
+    var ICON_WARN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+    var ICON_Q = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+
+    window.cdimConfirm = function (message, opts) {
+        opts = opts || {};
+        return new Promise(function (resolve) {
+            if (open) { resolve(false); return; }
+            open = true;
+            var prevFocus = document.activeElement;
+            var overlay = document.createElement('div'); overlay.className = 'cdim-cf-overlay';
+            var box = document.createElement('div'); box.className = 'cdim-cf' + (opts.danger ? ' danger' : '');
+            box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-modal', 'true');
+            var head = document.createElement('div'); head.className = 'cdim-cf-head';
+            head.innerHTML = opts.danger ? ICON_WARN : ICON_Q;
+            var ttl = document.createElement('span'); ttl.textContent = opts.title || 'Please confirm'; head.appendChild(ttl);
+            var body = document.createElement('div'); body.className = 'cdim-cf-body'; body.textContent = message;
+            var foot = document.createElement('div'); foot.className = 'cdim-cf-foot';
+            var cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'cdim-cf-btn'; cancel.textContent = opts.cancelText || 'Cancel';
+            var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'cdim-cf-btn ok'; ok.textContent = opts.okText || 'OK';
+            foot.appendChild(cancel); foot.appendChild(ok);
+            box.appendChild(head); box.appendChild(body); box.appendChild(foot); overlay.appendChild(box);
+            document.body.appendChild(overlay);
+
+            function done(v) {
+                document.removeEventListener('keydown', onKey, true);
+                overlay.remove(); open = false;
+                try { if (prevFocus && prevFocus.focus) prevFocus.focus(); } catch (e) { }
+                resolve(v);
+            }
+            function onKey(ev) {
+                if (ev.key === 'Escape') { ev.preventDefault(); done(false); }
+                else if (ev.key === 'Tab') {                                   // keep focus inside the dialog
+                    ev.preventDefault();
+                    (document.activeElement === ok ? cancel : ok).focus();
+                }
+            }
+            document.addEventListener('keydown', onKey, true);
+            ok.addEventListener('click', function () { done(true); });
+            cancel.addEventListener('click', function () { done(false); });
+            overlay.addEventListener('mousedown', function (ev) { if (ev.target === overlay) done(false); });
+            (opts.danger ? cancel : ok).focus();
+        });
+    };
+
+    function style(msg) {
+        var verb = (/^\s*([A-Za-z]+)/.exec(msg) || [])[1] || '';
+        var v = verb.toLowerCase();
+        var known = { delete: 1, remove: 1, reject: 1, deactivate: 1, approve: 1, activate: 1, cancel: 1, discard: 1, clear: 1, reset: 1 };
+        var danger = { delete: 1, remove: 1, reject: 1, deactivate: 1, discard: 1, clear: 1, reset: 1 }[v] === 1;
+        return { danger: danger, okText: known[v] ? verb.charAt(0).toUpperCase() + v.slice(1) : 'OK',
+                 title: known[v] ? 'Confirm ' + v : 'Please confirm' };
+    }
+    function literal(code) {
+        var m = /confirm\(\s*(['"])((?:\\.|(?!\1)[^\\])*)\1\s*\)/.exec(code || '');
+        return m ? m[2].replace(/\\(['"\\])/g, '$1') : null;
+    }
+
+    // forms: onsubmit="return confirm('...')"
+    document.addEventListener('submit', function (ev) {
+        var f = ev.target;
+        if (!f || !f.getAttribute) return;
+        var code = f.getAttribute('onsubmit');
+        if (!code || code.indexOf('confirm(') < 0) return;
+        var msg = literal(code);
+        if (msg === null) return;
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        var sub = ev.submitter;
+        cdimConfirm(msg, style(msg)).then(function (okay) {
+            if (!okay) return;
+            f.removeAttribute('onsubmit');
+            try { if (f.requestSubmit) f.requestSubmit(sub || undefined); else f.submit(); }
+            finally { f.setAttribute('onsubmit', code); }
+        });
+    }, true);
+
+    // buttons / links: onclick="return confirm('...')"  or  data-confirm="..."
+    document.addEventListener('click', function (ev) {
+        var el = ev.target.closest ? ev.target.closest('[data-confirm],[onclick*="confirm("]') : null;
+        if (!el) return;
+        var attr, msg;
+        if (el.hasAttribute('data-confirm')) { attr = 'data-confirm'; msg = el.getAttribute('data-confirm'); }
+        else { attr = 'onclick'; msg = literal(el.getAttribute('onclick')); if (msg === null) return; }
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        cdimConfirm(msg, style(msg)).then(function (okay) {
+            if (!okay) return;
+            var val = el.getAttribute(attr);
+            el.removeAttribute(attr);
+            try { el.click(); } finally { el.setAttribute(attr, val); }
+        });
+    }, true);
+})();
+</script>
+<script src="~/js/cdim.js" asp-append-version="true"></script>
+@RenderSection("Scripts", required: false)
+</body>
+</html>

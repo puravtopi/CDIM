@@ -1,0 +1,261 @@
+@using CDIM.Core.Interfaces.Services
+@using CDIM.Core.Models
+@model ApprovalQueueData
+@{
+    ViewData["Title"] = "Approval Queue";
+
+    string Pct(double p, int dec = 1) => p <= 0 ? "0%" : p >= 99.95 ? "100%" : p < 0.1 && dec == 1 ? "<0.1%" : p.ToString(dec == 1 ? "0.0" : "0.00") + "%";
+    double Ratio(int n, int d) => d > 0 ? (double)n / d * 100 : 0;
+    string Hrs(int h) => h + (h == 1 ? " hr" : " hrs");
+    string WaitColor(int h) => h >= 24 ? "var(--danger)" : h >= 8 ? "var(--warn)" : "var(--text-muted)";
+    string Initials(string s) => string.Concat((s ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => char.ToUpper(x[0])));
+
+    const string CritSvg = "<svg class=\"ic\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"7.5\" fill=\"var(--danger)\"/><path d=\"M8 4v5\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle cx=\"8\" cy=\"11.6\" r=\"1.1\" fill=\"#fff\"/></svg>";
+    const string WarnSvg = "<svg class=\"ic\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 1.2 15.2 14.3H.8z\" fill=\"var(--warn)\" stroke=\"var(--warn)\" stroke-linejoin=\"round\"/><path d=\"M8 6v4\" stroke=\"#fff\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><circle cx=\"8\" cy=\"12\" r=\".95\" fill=\"#fff\"/></svg>";
+
+    int n = Model.Items.Count;
+    var names = Model.ClientNames;
+    string clientText = names.Count == 0 ? "" :
+        names.Count == 1 ? names[0] :
+        string.Join(", ", names.Take(names.Count - 1)) + " & " + names.Last();
+
+    var rv = Model.Review;
+    bool reviewing = Model.ReviewId.HasValue;
+    bool pending = rv != null && rv.Status == FileRunStatus.PendingApproval;
+}
+
+<div class="content-header">
+    <div>
+        <h1>Approval Queue</h1>
+        <p class="sub">@n @(n == 1 ? "activity" : "activities") awaiting your review@(clientText.Length > 0 ? $" · You are a {Model.RoleLabel} on {clientText}" : "")</p>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert success">✓ @TempData["Success"]</div>
+}
+@if (TempData["Warning"] != null)
+{
+    <div class="alert warning">⚠ @TempData["Warning"]</div>
+}
+
+<div class="alert info">
+    <span>As @Model.RoleLabel, you can <strong>Approve</strong> processing to continue despite critical errors, or <strong>Reject</strong> to stop the file and request a corrected upload. All decisions are logged and cannot be changed.</span>
+</div>
+
+<div class="tab-bar" id="apvTabs">
+    <div class="tab @(reviewing ? "" : "active")" data-tab="0">Queue <span class="badge inactive">@n</span></div>
+    <div class="tab @(reviewing ? "active" : "")" data-tab="1">Review@(rv != null ? " · " + rv.ActivityId : "")</div>
+</div>
+
+@* ───────────────────────── TAB 0 : QUEUE ───────────────────────── *@
+<div id="apvTab0" style="@(reviewing ? "display:none" : "")">
+    <div class="panel">
+        <div class="panel-header">
+            <h2>Awaiting Approval (@n)</h2>
+            <span class="panel-sub">Oldest first · hover the icons for counts · click a file to open it on the Review tab</span>
+        </div>
+        <div class="dash-table-wrap">
+            <table class="data-table dash-table">
+                <thead>
+                    <tr>
+                        <th>Activity ID</th><th>Client · Package</th>
+                        <th class="num">Records</th><th>Rows with Issues</th><th>Waiting</th><th></th>
+                    </tr>
+                </thead>
+                <tbody id="apvBody">
+                    @foreach (var r in Model.Items)
+                    {
+                        var critP = Ratio(r.CriticalRows, r.Records);
+                        var warnP = Ratio(r.WarningRows, r.Records);
+                        var clean = Math.Max(r.Records - r.CriticalRows - r.WarningRows, 0);
+                        var tip = $"Critical: {r.CriticalRows:N0} of {r.Records:N0} rows ({Pct(critP)})\nWarning only: {r.WarningRows:N0} rows ({Pct(warnP)})\nClean: {clean:N0} rows";
+                        var href = Url.Action("Index", "Approval", new { review = r.FileRunId });
+                        <tr data-href="@href">
+                            <td><a href="@href" style="color:var(--text);font-weight:700">@r.ActivityId</a><div class="act-file">@r.FileName</div></td>
+                            <td>@r.ClientName<div class="act-file">@r.PackageName</div></td>
+                            <td class="num">@r.Records.ToString("N0")</td>
+                            <td>
+                                @if (r.CriticalRows == 0 && r.WarningRows == 0)
+                                {
+                                    <span class="iss-none">✓ None</span>
+                                }
+                                else
+                                {
+                                    <span class="iss" tabindex="0" data-tip="@tip">
+                                        @if (r.CriticalRows > 0) { <span class="iss-crit">@Html.Raw(CritSvg)@Pct(critP)</span> }
+                                        @if (r.WarningRows > 0)  { <span class="iss-warn">@Html.Raw(WarnSvg)@Pct(warnP)</span> }
+                                    </span>
+                                }
+                            </td>
+                            <td style="color:@WaitColor(r.WaitingHours);font-weight:700;white-space:nowrap">@Hrs(r.WaitingHours)</td>
+                            <td style="text-align:right"><a href="@href" class="btn btn-ghost btn-sm" style="border:1px solid var(--border)">Review →</a></td>
+                        </tr>
+                    }
+                    @if (n == 0)
+                    {
+                        <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:28px">Nothing is waiting for approval.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div id="issTip"></div>
+</div>
+
+@* ───────────────────────── TAB 1 : REVIEW (approval screen) ───────────────────────── *@
+<div id="apvTab1" style="@(reviewing ? "" : "display:none")">
+@if (rv == null)
+{
+    <a href="#" class="apv-back" id="apvBack">← Back to Queue</a>
+    <div class="panel"><div class="panel-body" style="text-align:center;color:var(--text-muted);padding:32px">
+        @(reviewing ? "That activity could not be found." : "Pick an activity from the Queue tab and choose Review →.")
+    </div></div>
+}
+else
+{
+    double critP = Ratio(rv.CriticalRows, rv.TotalRows), warnP = Ratio(rv.WarningOnlyRows, rv.TotalRows), cleanP = Ratio(rv.CleanRows, rv.TotalRows);
+    var waitHrs = Math.Max(0, (int)(DateTime.UtcNow - rv.ReceivedAt).TotalHours);
+    string Rows(int c) => c.ToString("N0") + (c == 1 ? " row" : " rows");
+    string PctTxt(double p) => p <= 0 ? "0%" : p >= 99.95 ? "100%" : p < 0.1 ? "<0.1%" : p.ToString("0.#") + "%";
+
+    <a href="#" class="apv-back" id="apvBack" style="display:inline-block;margin:18px 0 12px;font-size:13px;font-weight:600;color:var(--primary);text-decoration:none">← Back to Queue</a>
+
+    <div class="apv-card" style="background:var(--card-bg,#fff);border:2px solid #b7791f;border-radius:14px;padding:24px 26px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
+            <h2 style="margin:0;font-size:20px;font-weight:700">@rv.ActivityId · @rv.ClientName · @rv.PackageName</h2>
+            @if (pending)
+            {
+                <span class="badge pending" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px">
+                    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1" y="1" width="3" height="8" fill="currentColor"/><rect x="6" y="1" width="3" height="8" fill="currentColor"/></svg>
+                    Awaiting Approval
+                </span>
+            }
+            else if (rv.Status == FileRunStatus.Rejected) { <span class="badge danger">Rejected</span> }
+            else if (rv.Status == FileRunStatus.Approved || rv.Status == FileRunStatus.Delivered) { <span class="badge success">Approved</span> }
+            else { <span class="badge inactive">@rv.Status</span> }
+        </div>
+
+        <div style="display:flex;gap:26px;flex-wrap:wrap;margin-top:10px;font-size:13px">
+            <span><strong>File:</strong> <span style="color:var(--text-muted)">@rv.FileName</span></span>
+            <span><strong>Received:</strong> <span style="color:var(--text-muted)">@rv.ReceivedAt.ToString("MMM d, yyyy HH:mm")</span></span>
+            <span><strong>Records:</strong> <span style="color:var(--text-muted)">@Rows(rv.TotalRows)</span></span>
+            <span><strong>Clean:</strong> <span style="color:var(--text-muted)">@rv.CleanRows.ToString("N0") (@PctTxt(cleanP))</span></span>
+            @if (pending)
+            {
+                <span><strong>Waiting:</strong> <strong style="color:var(--danger)">@waitHrs @(waitHrs == 1 ? "hour" : "hours")</strong></span>
+            }
+            @if (!string.IsNullOrEmpty(rv.ReviewedBy))
+            {
+                <span><strong>Reviewed by:</strong> <span style="color:var(--text-muted)">@rv.ReviewedBy</span></span>
+            }
+        </div>
+
+        @* ── issue banners ── *@
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:22px">
+            @if (rv.CriticalRows > 0)
+            {
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;background:#fdf1f1;border:1px solid #f5c6c6;border-left:4px solid var(--danger);border-radius:8px">
+                    <strong style="color:var(--danger);font-size:14px">@Rows(rv.CriticalRows) (@PctTxt(critP)) failed a critical rule. @(pending ? "File held for approval." : "File was not written.")</strong>
+                    <a asp-controller="Dashboard" asp-action="ActivityReport" asp-route-id="@rv.FileRunId" asp-route-severity="critical"
+                       class="apv-report" style="display:inline-flex;align-items:center;gap:8px;padding:6px 12px;background:#fff;border:1px solid var(--border);border-radius:8px;font-size:13px;color:var(--text);text-decoration:none">
+                        <span>⬇</span>@Html.Raw(CritSvg)<strong style="font-weight:600">Critical Report</strong>
+                        <span style="border-left:1px solid var(--border);padding-left:8px;color:var(--danger)">@Rows(rv.CriticalRows) · @PctTxt(critP)</span>
+                    </a>
+                </div>
+            }
+            @if (rv.WarningOnlyRows > 0)
+            {
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;background:#fff8e8;border:1px solid #f1d9a3;border-left:4px solid var(--warn);border-radius:8px">
+                    <strong style="color:#92600a;font-size:14px">@Rows(rv.WarningOnlyRows) (@PctTxt(warnP)) have warnings only. They are written with the cells flagged.</strong>
+                    <a asp-controller="Dashboard" asp-action="ActivityReport" asp-route-id="@rv.FileRunId" asp-route-severity="warning"
+                       class="apv-report" style="display:inline-flex;align-items:center;gap:8px;padding:6px 12px;background:#fff;border:1px solid var(--border);border-radius:8px;font-size:13px;color:var(--text);text-decoration:none">
+                        <span>⬇</span>@Html.Raw(WarnSvg)<strong style="font-weight:600">Warning Report</strong>
+                        <span style="border-left:1px solid var(--border);padding-left:8px;color:#92600a">@Rows(rv.WarningOnlyRows) · @PctTxt(warnP)</span>
+                    </a>
+                </div>
+            }
+            @if (rv.CriticalRows == 0 && rv.WarningOnlyRows == 0)
+            {
+                <div style="padding:14px 16px;background:#effaf3;border:1px solid #bfe5cc;border-left:4px solid var(--success);border-radius:8px;font-size:14px;font-weight:600;color:var(--success)">No rule issues were recorded for this activity.</div>
+            }
+        </div>
+
+        @if (pending)
+        {
+            <hr style="border:0;border-top:1px solid var(--border);margin:22px 0 16px" />
+            <form id="apvDecision" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="fileRunId" value="@rv.FileRunId" />
+                <label for="decisionNotes" style="display:block;font-size:13px;font-weight:600;color:var(--text-muted);margin-bottom:8px">Decision Notes (required)</label>
+                <textarea id="decisionNotes" name="decisionNotes" rows="2" maxlength="500" required
+                          placeholder="Enter your reasoning for approval or rejection..."
+                          style="width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:8px;font:inherit;resize:vertical;background:var(--card-bg,#fff);color:var(--text)"></textarea>
+                <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:14px">
+                    <button type="submit" formaction="@Url.Action("Reject", "Approval")" data-confirm="Reject @rv.ActivityId and request a corrected file?"
+                            style="padding:10px 18px;border:0;border-radius:8px;background:var(--danger);color:#fff;font-weight:600;font-size:14px;cursor:pointer">✕ Reject — Request Corrected File</button>
+                    <button type="submit" formaction="@Url.Action("Approve", "Approval")" data-confirm="Approve @rv.ActivityId and continue processing despite the issues?"
+                            style="padding:10px 18px;border:0;border-radius:8px;background:var(--warn);color:#fff;font-weight:600;font-size:14px;cursor:pointer">✓ Approve — Continue Processing</button>
+                    <a asp-controller="Dashboard" asp-action="Activity" asp-route-id="@rv.FileRunId"
+                       style="margin-left:auto;padding:10px 18px;border:1px solid var(--border);border-radius:8px;background:var(--card-bg,#fff);color:var(--text);font-weight:600;font-size:14px;text-decoration:none">Review in Activity Detail →</a>
+                </div>
+            </form>
+        }
+        else
+        {
+            <hr style="border:0;border-top:1px solid var(--border);margin:22px 0 16px" />
+            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:13px">
+                <span style="color:var(--text-muted)">This activity is no longer awaiting approval (status: @rv.Status).@(!string.IsNullOrEmpty(rv.RejectReason) ? " Notes: " + rv.RejectReason : "")</span>
+                <a asp-controller="Dashboard" asp-action="Activity" asp-route-id="@rv.FileRunId"
+                   style="margin-left:auto;padding:10px 18px;border:1px solid var(--border);border-radius:8px;color:var(--text);font-weight:600;font-size:14px;text-decoration:none">Review in Activity Detail →</a>
+            </div>
+        }
+    </div>
+}
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    function tab(n) {
+        document.querySelectorAll('#apvTabs .tab').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-tab') === String(n)); });
+        document.getElementById('apvTab0').style.display = n === 0 ? '' : 'none';
+        document.getElementById('apvTab1').style.display = n === 1 ? '' : 'none';
+    }
+    document.querySelectorAll('#apvTabs .tab').forEach(function (t) {
+        t.addEventListener('click', function () { tab(+t.getAttribute('data-tab')); });
+    });
+
+    var back = document.getElementById('apvBack');
+    if (back) back.addEventListener('click', function (e) { e.preventDefault(); tab(0); });
+
+    var dec = document.getElementById('apvDecision');
+    if (dec) dec.addEventListener('submit', function (e) {
+        var b = e.submitter;
+        if (b && b.dataset.confirm && !confirm(b.dataset.confirm)) e.preventDefault();
+    });
+
+    var body = document.getElementById('apvBody');
+    if (!body) return;
+    body.addEventListener('click', function (e) {
+        if (e.target.closest('a,button')) return;
+        var tr = e.target.closest('tr[data-href]');
+        if (tr) location.href = tr.dataset.href;
+    });
+
+    var tip = document.getElementById('issTip');
+    function show(el) {
+        tip.textContent = el.dataset.tip; tip.style.display = 'block';
+        var b = el.getBoundingClientRect();
+        tip.style.left = Math.max(8, Math.min(b.left, innerWidth - tip.offsetWidth - 8)) + 'px';
+        tip.style.top = (b.top - tip.offsetHeight - 8 > 0 ? b.top - tip.offsetHeight - 8 : b.bottom + 8) + 'px';
+    }
+    function hide() { tip.style.display = 'none'; }
+    body.addEventListener('mouseover', function (e) { var s = e.target.closest('.iss'); if (s) show(s); });
+    body.addEventListener('mouseout', function (e) { if (e.target.closest('.iss')) hide(); });
+    body.addEventListener('focusin', function (e) { var s = e.target.closest('.iss'); if (s) show(s); });
+    body.addEventListener('focusout', hide);
+})();
+</script>
+}

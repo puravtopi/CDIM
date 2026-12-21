@@ -1,0 +1,136 @@
+@model SelectClientViewModel
+@{
+    ViewData["Title"] = "File Processing";
+}
+
+<div class="content-header">
+    <div>
+        <h1>Upload Census File</h1>
+        <p class="sub">Step 1 of 4 — Select a client and package</p>
+    </div>
+</div>
+
+<!-- Steps indicator -->
+<div class="steps">
+    <div class="step-node active"><div class="step-circle">1</div> Select Client</div>
+    <div class="step-line"></div>
+    <div class="step-node"><div class="step-circle">2</div> Upload File</div>
+    <div class="step-line"></div>
+    <div class="step-node"><div class="step-circle">3</div> Validate</div>
+    <div class="step-line"></div>
+    <div class="step-node"><div class="step-circle">4</div> Review &amp; Submit</div>
+</div>
+
+<form asp-action="SelectClient" method="post">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="All" class="alert danger" style="display:@(ViewData.ModelState.IsValid ? "none" : "flex")"></div>
+
+    <!-- Client selection -->
+    <div class="panel">
+        <div class="panel-header"><h2>Choose Client</h2></div>
+        <div class="panel-body">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+            @foreach (var c in Model.Clients)
+            {
+                <label style="cursor:pointer">
+                    <input type="radio" asp-for="SelectedClientId" value="@c.ClientId"
+                           style="position:absolute;opacity:0;width:0;height:0" class="client-radio"
+                           data-client-id="@c.ClientId" />
+                    <div class="client-card"
+                         style="border:2px solid var(--border);border-radius:10px;padding:18px;transition:border-color .15s">
+                        <div style="font-size:28px;margin-bottom:10px">@c.Emoji</div>
+                        <div style="font-size:14px;font-weight:700;font-family:var(--font-head)">@c.Name</div>
+                        <div style="font-size:11px;color:var(--text-muted);margin-top:4px">📁 @c.SftpPath</div>
+                    </div>
+                </label>
+            }
+            </div>
+        </div>
+    </div>
+
+    <!-- Package selection (shown after client chosen) -->
+    <div class="panel" id="packagePanel" style="display:none;margin-top:16px">
+        <div class="panel-header">
+            <h2>Choose Package</h2>
+            <span id="packageLoading" style="font-size:12px;color:var(--text-muted);display:none">Loading…</span>
+        </div>
+        <div class="panel-body">
+            <div id="packageList" style="display:flex;flex-wrap:wrap;gap:12px"></div>
+            <input type="hidden" asp-for="SelectedPackageId" id="selectedPackageId" />
+            <span asp-validation-for="SelectedPackageId" class="text-danger" style="font-size:12px"></span>
+        </div>
+    </div>
+
+    <div style="margin-top:20px;display:flex;justify-content:flex-end">
+        <button type="submit" class="btn btn-primary" id="nextBtn" disabled>Next: Upload File →</button>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    const radios    = document.querySelectorAll('.client-radio');
+    const panel     = document.getElementById('packagePanel');
+    const pkgList   = document.getElementById('packageList');
+    const pkgInput  = document.getElementById('selectedPackageId');
+    const pkgLoad   = document.getElementById('packageLoading');
+    const nextBtn   = document.getElementById('nextBtn');
+
+    radios.forEach(radio => {
+        radio.addEventListener('change', () => {
+            // Highlight selected card
+            document.querySelectorAll('.client-card').forEach(c => {
+                c.style.borderColor = 'var(--border)';
+                c.style.background  = 'var(--panel)';
+            });
+            const card = radio.nextElementSibling;
+            if (card) {
+                card.style.borderColor = 'var(--primary)';
+                card.style.background  = 'var(--primary-light)';
+            }
+
+            // Reset package
+            pkgInput.value = '';
+            nextBtn.disabled = true;
+            pkgList.innerHTML = '';
+            panel.style.display = 'block';
+            pkgLoad.style.display = 'inline';
+
+            const clientId = radio.dataset.clientId;
+            fetch(`/FileProcessing/GetPackages?clientId=${clientId}`)
+                .then(r => r.json())
+                .then(packages => {
+                    pkgLoad.style.display = 'none';
+                    pkgList.innerHTML = '';
+                    packages.forEach(pkg => {
+                        const lbl = document.createElement('label');
+                        lbl.style.cssText = 'cursor:pointer';
+                        lbl.innerHTML = `
+                          <input type="radio" name="_pkgRadio" value="${pkg.packageId}"
+                                 style="position:absolute;opacity:0;width:0;height:0" class="pkg-radio" />
+                          <div class="pkg-card" style="border:2px solid var(--border);border-radius:8px;
+                               padding:14px 18px;transition:border-color .15s;min-width:180px">
+                            <div style="font-size:13px;font-weight:700">${pkg.packageName}</div>
+                            ${pkg.isDefault ? '<div style="font-size:11px;color:var(--text-muted);margin-top:2px">★ Default</div>' : ''}
+                          </div>`;
+                        lbl.querySelector('.pkg-radio').addEventListener('change', e => {
+                            document.querySelectorAll('.pkg-card').forEach(c => {
+                                c.style.borderColor = 'var(--border)';
+                                c.style.background  = 'var(--panel)';
+                            });
+                            lbl.querySelector('.pkg-card').style.borderColor = 'var(--primary)';
+                            lbl.querySelector('.pkg-card').style.background  = 'var(--primary-light)';
+                            pkgInput.value   = e.target.value;
+                            nextBtn.disabled = false;
+                        });
+                        // Auto-select default
+                        if (pkg.isDefault) setTimeout(() => lbl.querySelector('.pkg-radio').click(), 50);
+                        pkgList.appendChild(lbl);
+                    });
+                })
+                .catch(() => { pkgLoad.style.display = 'none'; pkgList.innerHTML = '<p class="text-danger">Failed to load packages.</p>'; });
+        });
+    });
+})();
+</script>
+}

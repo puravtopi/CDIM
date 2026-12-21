@@ -1,0 +1,296 @@
+@model CDIM.Web.Models.ViewModels.ValidationRuleEditViewModel
+
+<style>
+    /* ── Condition rows as builder-row grid ── */
+    .cond-row {
+        display: grid;
+        grid-template-columns: 1.3fr 1.5fr .8fr 1.3fr auto;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 8px;
+    }
+
+    .cond-col, .cond-op, .cond-vt, .cond-val {
+        width: 100%;
+        min-width: 0;
+        padding: 7px 10px;
+        border: 1px solid var(--border, #e2e4e9);
+        border-radius: 7px;
+        font-size: 13px;
+        color: var(--text, #1a1a2e);
+        background: var(--panel, #fff);
+    }
+
+        .cond-col:focus, .cond-op:focus, .cond-vt:focus, .cond-val:focus {
+            outline: none;
+            border-color: var(--primary, #2563eb);
+        }
+
+    .cond-remove {
+        background: none;
+        border: 1px solid var(--border, #e2e4e9);
+        border-radius: 6px;
+        width: 28px;
+        height: 28px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        color: var(--danger, #dc2626);
+        font-size: 12px;
+        padding: 0;
+        flex-shrink: 0;
+    }
+
+        .cond-remove:hover {
+            background: var(--danger-bg, #fee2e2);
+            border-color: var(--danger, #dc2626);
+        }
+
+    /* ── Builder section ── */
+    .vr-builder {
+        border: 1.5px dashed var(--border, #d1d5db);
+        border-radius: 10px;
+        padding: 16px 18px;
+        margin-bottom: 20px;
+        background: var(--bg, #f8f9fb);
+    }
+
+    .vr-builder-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: var(--text-muted, #6b7280);
+        text-transform: uppercase;
+        letter-spacing: .05em;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
+    }
+
+        .vr-builder-head select {
+            padding: 3px 8px;
+            border: 1px solid var(--border, #e2e4e9);
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text, #1a1a2e);
+            background: var(--panel, #fff);
+            cursor: pointer;
+        }
+
+    .vr-hint {
+        font-size: 11.5px;
+        color: var(--text-muted, #9ca3af);
+        margin-top: 10px;
+        line-height: 1.5;
+    }
+
+    /* ── Identity 3-col (Key | Name | Severity) backed by cfg-4col spacing ── */
+    .vr-id-grid {
+        display: grid;
+        grid-template-columns: 1fr 2fr 1fr;
+        gap: 16px;
+        margin-bottom: 16px;
+    }
+
+    /* ── Generic 2-col ── */
+    .vr-two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-bottom: 16px;
+    }
+
+    /* ── Edit footer ── */
+    .vr-edit-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 14px 20px;
+        border-top: 1px solid var(--border, #e2e4e9);
+        background: var(--bg, #f8f9fb);
+    }
+
+    @@media (max-width: 640px) {
+        .vr-id-grid, .vr-two-col {
+            grid-template-columns: 1fr;
+        }
+
+        .cond-row {
+            grid-template-columns: 1fr 1fr;
+        }
+
+            .cond-row > .cond-vt {
+                grid-column: 1;
+            }
+
+            .cond-row > .cond-val {
+                grid-column: 2;
+            }
+
+            .cond-row > .cond-remove {
+                grid-column: 1 / -1;
+                justify-self: end;
+            }
+    }
+</style>
+
+<form method="post" asp-controller="ValidationRules" asp-action="Save">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="RuleId" id="edit-ruleId" />
+    <input type="hidden" asp-for="ClientPackageId" />
+
+    <div style="padding: 20px 24px;">
+
+        @* ── Identity: Key | Name (wider) | Severity ── *@
+        <div class="vr-id-grid">
+            <div class="field">
+                <label asp-for="RuleKey">Rule Key *</label>
+                <input asp-for="RuleKey" id="edit-ruleKey" placeholder="e.g. REQUIRED_SSN" />
+            </div>
+            <div class="field">
+                <label asp-for="RuleName">Name *</label>
+                <input asp-for="RuleName" id="edit-ruleName" placeholder="e.g. SSN Required Field Check" />
+            </div>
+            <div class="field">
+                <label asp-for="Severity">Severity</label>
+                <select asp-for="Severity">
+                    <option value="Critical">Critical</option>
+                    <option value="Warning">Warning</option>
+                </select>
+            </div>
+        </div>
+
+        @* ── Attached To | Report Message ── *@
+        <div class="vr-two-col" style="display:none">
+            @* <div class="field">
+                <label asp-for="AttachedTo">Attached To Column</label>
+                <input asp-for="AttachedTo" id="edit-attachedTo" placeholder="Output column (optional)" />
+            </div> *@
+
+        </div>
+        <div class="field" style="margin-bottom:16px">
+            <label asp-for="ReportMessage">Message shown in reports</label>
+            <input asp-for="ReportMessage" id="edit-reportMessage" placeholder="Message shown when rule fails" />
+        </div>
+
+        @* ── Description ── *@
+        <div class="field" style="margin-bottom:16px">
+            <label asp-for="Description">Description</label>
+            <textarea asp-for="Description" rows="2" placeholder="Brief description of what this rule checks"></textarea>
+        </div>
+
+        @* ── Rule Type | Sort Order ── *@
+        <div class="vr-two-col" style="display:none">
+            <div class="field">
+                <label asp-for="RuleType">Rule Type</label>
+                <select asp-for="RuleType">
+                    <option value="Required">Required</option>
+                    <option value="Format">Format</option>
+                    <option value="Range">Range</option>
+                    <option value="Custom">Custom</option>
+                </select>
+            </div>
+            <div class="field">
+                <label asp-for="SortOrder">Sort Order</label>
+                <input asp-for="SortOrder" type="number" min="0" />
+            </div>
+        </div>
+
+        @* ── Condition Builder ── *@
+        <div class="vr-builder">
+            <div class="vr-builder-head">
+                Fail when
+                <select asp-for="ConditionMode">
+                    <option value="ALL">ALL</option>
+                    <option value="ANY">ANY</option>
+                </select>
+                of these conditions are true
+            </div>
+
+            <div id="conditions-list">
+                @for (int i = 0; i < Model.Conditions.Count; i++)
+                {
+                    var cond = Model.Conditions[i];
+                    <div class="cond-row">
+                        <select class="cond-col" name="Conditions[@i].SourceColumn" data-cur="@cond.SourceColumn">
+                            <option value="">— column —</option>
+                        </select>
+                        <select class="cond-op" name="Conditions[@i].Operator">
+                            <option value="equals" selected="@(cond.Operator == "equals")">equals</option>
+                            <option value="not_equals" selected="@(cond.Operator == "not_equals")">does not equal</option>
+                            <option value="is_empty" selected="@(cond.Operator == "is_empty")">is empty</option>
+                            <option value="is_not_empty" selected="@(cond.Operator == "is_not_empty")">is not empty</option>
+                            <option value="is_one_of" selected="@(cond.Operator == "is_one_of")">is one of</option>
+                            <option value="is_not_one_of" selected="@(cond.Operator == "is_not_one_of")">is not one of</option>
+                            <option value="is_in_lookup_table" selected="@(cond.Operator == "is_in_lookup_table")">is in lookup table</option>
+                            <option value="is_not_in_lookup_table" selected="@(cond.Operator == "is_not_in_lookup_table")">is not in lookup table</option>
+                            <option value="not_matches_pattern" selected="@(cond.Operator == "not_matches_pattern")">does not match pattern</option>
+                            <option value="is_before" selected="@(cond.Operator == "is_before")">is before</option>
+                            <option value="is_after" selected="@(cond.Operator == "is_after")">is after</option>
+                            <option value="is_after_today" selected="@(cond.Operator == "is_after_today")">is after today</option>
+                            <option value="is_greater_than" selected="@(cond.Operator == "is_greater_than")">is greater than</option>
+                            <option value="is_less_than" selected="@(cond.Operator == "is_less_than")">is less than</option>
+                            <option value="is_not_valid_date" selected="@(cond.Operator == "is_not_valid_date")">is not a valid date</option>
+                            <option value="is_longer_than" selected="@(cond.Operator == "is_longer_than")">is longer than</option>
+                            <option value="is_not_n_digits" selected="@(cond.Operator == "is_not_n_digits")">is not N digits (dashes ignored)</option>
+                            <option value="is_not_number" selected="@(cond.Operator == "is_not_number")">is not a number ($ and , ignored)</option>
+                        </select>
+                        <select class="cond-vt" name="Conditions[@i].ValueType">
+                            <option value="Value" selected="@(cond.ValueType == "Value")">Value</option>
+                            <option value="Column" selected="@(cond.ValueType == "Column")">Column</option>
+                        </select>
+                        <input class="cond-val" placeholder="value"
+                               name="Conditions[@i].Value" value="@cond.Value" />
+                        <button type="button" class="cond-remove"
+                                onclick="this.closest('.cond-row').remove(); reindexConditions()">
+                            ✕
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <button type="button" class="btn btn-ghost btn-sm"
+                    onclick="addConditionRow()" style="margin-top:8px">
+                + Add Condition
+            </button>
+
+            <div class="vr-hint">
+                Select a source column, choose an operator, then enter a value.
+                Set <strong>Value Type</strong> to <em>Column</em> to compare two source columns directly.
+            </div>
+        </div>
+
+        @* ── Status ── *@
+        <div style="display:flex;align-items:center;gap:10px">
+            <input asp-for="IsActive" type="checkbox"
+                   style="width:16px;height:16px;cursor:pointer;accent-color:var(--primary,#2563eb)" />
+            <label asp-for="IsActive" style="margin:0;cursor:pointer;font-weight:500">Active</label>
+        </div>
+
+    </div>
+
+    <div class="vr-edit-footer">
+        <button type="button" class="btn btn-ghost" onclick="closeEditPanel()">Cancel</button>
+        <button type="button" class="btn btn-primary" onclick="submitSaveRule(this.closest('form'))">Save Rule</button>
+    </div>
+</form>
+
+<script>
+    /* Populate column selects from the parent page's sourceColumns variable */
+    (function () {
+        if (typeof sourceColumns === 'undefined') return;
+        document.querySelectorAll('#conditions-list .cond-col').forEach(function (sel) {
+            var cur = sel.getAttribute('data-cur') || '';
+            sourceColumns.forEach(function (c) {
+                var opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = c;
+                if (c === cur) opt.selected = true;
+                sel.appendChild(opt);
+            });
+        });
+    })();
+</script>

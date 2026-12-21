@@ -1,0 +1,548 @@
+/* ═══════════════════════════════════════════════════════════════
+   CDIM Common Components  —  wwwroot/css/common.css
+   Shared component classes for tables, forms, buttons and all
+   common UI elements used across every view.
+   Depends on: cdim.css  (design tokens must already be loaded)
+════════════════════════════════════════════════════════════════ */
+
+
+/* ──────────────────────────────────────────────────────────────
+   1. FORM CONTROLS  (standalone inputs / selects / textareas)
+   Usage:  <input class="form-control">
+           <select class="form-control">
+           <textarea class="form-control">
+           Add .form-control-sm for compact variant
+   ────────────────────────────────────────────────────────────── */
+.form-control {
+    padding: 8px 11px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    font-size: 13px;
+    background: var(--panel);
+    color: var(--text);
+    font-family: var(--font-body);
+    width: 100%;
+    transition: border-color .12s, box-shadow .12s;
+    box-sizing: border-box;
+}
+.form-control:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(0,48,73,.1);
+}
+.form-control:disabled,
+.form-control[readonly] {
+    background: var(--bg);
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+.form-control::placeholder { color: var(--text-muted); }
+.form-control-sm {
+    padding: 6px 10px;
+    font-size: 12.5px;
+}
+
+/* Select — custom arrow */
+select.form-control {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 28px;
+    cursor: pointer;
+}
+
+/* Textarea */
+textarea.form-control { resize: vertical; min-height: 80px; }
+
+
+/* ──────────────────────────────────────────────────────────────
+   2. FORM LABEL
+   Usage:  <label class="form-label">Field Name</label>
+   ────────────────────────────────────────────────────────────── */
+.form-label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 5px;
+}
+.form-label .required { color: var(--danger); margin-left: 2px; }
+
+
+/* ──────────────────────────────────────────────────────────────
+   3. FORM GROUP  (label + control stacked)
+   Usage:
+     <div class="form-group">
+       <label class="form-label">Name</label>
+       <input class="form-control">
+       <span class="form-hint">Optional hint text</span>
+       <span class="form-error">Validation message</span>
+     </div>
+   ────────────────────────────────────────────────────────────── */
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 14px;
+}
+.form-hint  { font-size: 11.5px; color: var(--text-muted); }
+.form-error { font-size: 12px;   color: var(--danger); }
+
+/* Row of multiple groups side by side */
+.form-row {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 0; /* each .form-group inside has its own margin */
+}
+.form-row .form-group {
+    flex: 1;
+    min-width: 140px;
+}
+
+/* Read-only display field */
+.form-control-static {
+    display: block;
+    padding: 8px 11px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    font-size: 13px;
+    color: var(--text);
+    min-height: 36px;
+    box-sizing: border-box;
+}
+
+
+/* ──────────────────────────────────────────────────────────────
+   4. FILTER TOOLBAR  (search + selects above a table)
+   Usage:
+     <div class="filter-toolbar">
+       <input class="form-control filter-search" placeholder="Search…">
+       <select class="form-control filter-select">…</select>
+     </div>
+   ────────────────────────────────────────────────────────────── */
+.filter-toolbar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 18px;
+}
+.filter-toolbar .form-control { width: auto; }
+.filter-search {
+    flex: 1;
+    min-width: 180px;
+    max-width: 300px;
+}
+.filter-select { min-width: 130px; }
+
+
+/* ──────────────────────────────────────────────────────────────
+   5. TABLE EXTRAS  (extends .data-table from cdim.css)
+   ────────────────────────────────────────────────────────────── */
+
+/* Clickable rows */
+.data-table tbody tr.clickable { cursor: pointer; }
+
+/* Column alignment helpers */
+.data-table .col-right  { text-align: right; }
+.data-table .col-center { text-align: center; }
+.data-table .col-mono   { font-family: monospace; font-size: 12px; }
+
+/* Condensed variant */
+.data-table.table-sm th,
+.data-table.table-sm td { padding: 8px 14px; }
+
+/* Nowrap helper */
+.data-table .nowrap { white-space: nowrap; }
+
+/* Table footer / pagination bar */
+.table-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 18px;
+    border-top: 1px solid var(--border);
+    font-size: 12.5px;
+    color: var(--text-muted);
+    background: var(--panel);
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.table-footer-pages { display: flex; gap: 6px; }
+
+/* Empty state inside a table */
+.table-empty {
+    text-align: center;
+    padding: 56px 24px;
+    color: var(--text-muted);
+}
+.table-empty .table-empty-icon  { font-size: 36px; margin-bottom: 10px; display: block; }
+.table-empty .table-empty-title { font-weight: 600; font-size: 15px; color: var(--text); margin-bottom: 4px; }
+.table-empty .table-empty-hint  { font-size: 13px; }
+
+
+/* ──────────────────────────────────────────────────────────────
+   6. CARD SECTION  (sub-card inside a .panel or standalone)
+   Usage:
+     <div class="card-section">
+       <div class="card-section-header">
+         <h3>Section Title</h3>
+         <span class="card-section-hint">optional note</span>
+       </div>
+       <div class="card-section-body">…</div>
+     </div>
+   ────────────────────────────────────────────────────────────── */
+.card-section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 18px;
+    overflow: hidden;
+}
+.card-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 20px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.card-section-header h3 {
+    font-size: 13px;
+    font-weight: 700;
+    margin: 0;
+    color: var(--text);
+    font-family: var(--font-head);
+}
+.card-section-hint { font-size: 11.5px; color: var(--text-muted); }
+.card-section-body { padding: 16px 20px; }
+
+
+/* ──────────────────────────────────────────────────────────────
+   7. ACTION ROW  (button row at the bottom of a form / panel)
+   Usage:
+     <div class="action-row">         (left-aligned by default)
+     <div class="action-row end">     (right-aligned)
+     <div class="action-row between"> (space-between)
+   ────────────────────────────────────────────────────────────── */
+.action-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    margin-top: 14px;
+    flex-wrap: wrap;
+}
+.action-row.end     { justify-content: flex-end; }
+.action-row.between { justify-content: space-between; }
+
+
+/* ──────────────────────────────────────────────────────────────
+   8. SECTION HEADING  (small uppercase label before a block)
+   Usage:  <p class="section-heading">Group Name</p>
+   ────────────────────────────────────────────────────────────── */
+.section-heading {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--text-muted);
+    margin: 0 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+}
+
+
+/* ──────────────────────────────────────────────────────────────
+   9. PILL BADGES  (rounded status pills, alternate syntax)
+   Same semantics as .badge in cdim.css; use whichever fits.
+   Usage:  <span class="pill success">Active</span>
+   ────────────────────────────────────────────────────────────── */
+.pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.pill.success  { background: var(--success-bg);    color: var(--success); }
+.pill.warning  { background: var(--warn-bg);        color: var(--warn); }
+.pill.danger   { background: var(--danger-bg);      color: var(--danger); }
+.pill.inactive { background: var(--inactive-bg);    color: var(--inactive); }
+.pill.info     { background: var(--primary-light);  color: var(--primary); }
+.pill.accent   { background: var(--accent-bg);      color: var(--accent-dark); }
+
+
+/* ──────────────────────────────────────────────────────────────
+   10. ICON BUTTON  (consolidated from layout inline style)
+   Usage:  <button class="btn-icon icon-danger">🗑</button>
+   ────────────────────────────────────────────────────────────── */
+.btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    text-decoration: none;
+    flex-shrink: 0;
+    font-size: 14px;
+    transition: background .15s, color .15s, border-color .15s;
+}
+.btn-icon:hover               { background: var(--bg); }
+.btn-icon.icon-danger         { color: var(--danger);  border-color: #fca5a5; }
+.btn-icon.icon-danger:hover   { background: var(--danger-bg); }
+.btn-icon.icon-success        { color: var(--success); border-color: #bbf7d0; }
+.btn-icon.icon-success:hover  { background: var(--success-bg); }
+.btn-icon.icon-warning        { color: var(--warn);    border-color: #fcd34d; }
+.btn-icon.icon-warning:hover  { background: var(--warn-bg); }
+.btn-icon svg                 { pointer-events: none; }
+
+
+/* ──────────────────────────────────────────────────────────────
+   11. DETAIL GRID  (key-value pairs in a form or detail view)
+   Usage:
+     <dl class="detail-grid">
+       <dt>Label</dt><dd>Value</dd>
+     </dl>
+   ────────────────────────────────────────────────────────────── */
+.detail-grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 20px;
+    margin: 0;
+    font-size: 13px;
+}
+.detail-grid dt {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding-top: 1px;
+    white-space: nowrap;
+}
+.detail-grid dd { margin: 0; color: var(--text); }
+
+
+/* ──────────────────────────────────────────────────────────────
+   12. INLINE ALERT / NOTICE  (compact, inline variant of .alert)
+   Usage:  <div class="notice warning">…</div>
+   ────────────────────────────────────────────────────────────── */
+.notice {
+    padding: 8px 12px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 8px;
+    line-height: 1.5;
+}
+.notice.warning { background: var(--warn-bg);    color: var(--warn);    border-left: 3px solid var(--warn); }
+.notice.danger  { background: var(--danger-bg);  color: var(--danger);  border-left: 3px solid var(--danger); }
+.notice.success { background: var(--success-bg); color: var(--success); border-left: 3px solid var(--success); }
+.notice.info    { background: var(--primary-light); color: var(--primary); border-left: 3px solid var(--primary); }
+
+
+/* ──────────────────────────────────────────────────────────────
+   13. OUTPUT MAPPING EDITOR  (Package Configuration > Output & Mapping)
+   Branches, conditions, output and conversion steps for one output
+   column. Markup: Views/OutputMapping/_MappingEditor.cshtml
+   Script: wwwroot/js/output-mapping.js
+   ────────────────────────────────────────────────────────────── */
+.mp-loading { padding: 28px 0; text-align: center; color: var(--text-muted); font-size: 13px; }
+.mp-muted   { color: var(--text-muted); }
+
+.mp-flash { display: none; padding: 8px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; margin-bottom: 12px; }
+.mp-flash.ok  { background: var(--success-bg); color: var(--success); border: 1px solid #bbf7d0; }
+.mp-flash.err { background: var(--danger-bg);  color: var(--danger);  border: 1px solid #fca5a5; }
+
+/* branch card */
+.mp-branch { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; overflow: hidden; background: var(--panel); }
+.mp-branch-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 12px; background: #f8f9fc; border-bottom: 1px solid var(--border);
+    font-size: 12.5px; font-weight: 700;
+}
+.mp-tagn {
+    display: inline-block; min-width: 22px; padding: 1px 7px; border-radius: 999px;
+    background: var(--primary); color: #fff; font-size: 11px; margin-right: 8px; text-align: center;
+}
+.mp-branch-else .mp-tagn { background: var(--inactive); }
+.mp-branch-body { padding: 10px 12px; }
+
+/* labels, hints */
+.mp-lbl { font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+.mp-lbl-plain { text-transform: none; letter-spacing: 0; }
+.mp-hint { font-size: 12px; color: var(--text-muted); }
+.mp-hint-full { width: 100%; margin-top: 6px; }
+.mp-no-cond { font-size: 12.5px; color: var(--text-muted); font-style: italic; margin-bottom: 6px; }
+.mp-no-steps { color: var(--text-muted); font-size: 12px; }
+.mp-link { color: var(--primary); font-weight: 600; cursor: pointer; font-size: 12.5px; white-space: nowrap; }
+.mp-link:hover { text-decoration: underline; }
+.mp-sub { font-size: 13px; margin: 14px 0 8px; font-family: var(--font-head); }
+
+/* controls inside the editor */
+.mp-panel select,
+.mp-panel .mp-cond-row input,
+.mp-panel .mp-out-what input,
+.mp-panel .mp-sf-body input:not([type=checkbox]) {
+    padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 12.5px; font-family: inherit; color: var(--text); background: var(--panel); min-width: 0;
+}
+.mp-panel select { background: var(--bg); }
+.mp-panel select:focus,
+.mp-panel input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0,48,73,.1); }
+.mp-panel input:disabled,
+.mp-panel select:disabled { opacity: .55; cursor: not-allowed; }
+.mp-panel .mp-icon-del { padding: 3px 8px !important; color: var(--danger) !important; }
+
+/* WHEN ... of these are true */
+.mp-cond-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.mp-cond-head select { width: auto; padding: 4px 8px; font-size: 12px; }
+.mp-cond-row { display: grid; grid-template-columns: 1.3fr 1.5fr .8fr 1.3fr auto; gap: 8px; margin-bottom: 6px; }
+.mp-cond-row select, .mp-cond-row input { width: 100%; box-sizing: border-box; }
+
+/* OUTPUT ... THEN STEPS */
+.mp-then-row {
+    display: grid; grid-template-columns: 70px minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; align-items: center;
+    margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border);
+}
+.mp-out-what { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mp-out-kind { width: 140px; }
+.mp-then-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.mp-then-steps .mp-lbl { margin-right: 8px; }
+
+/* conversion step chips */
+.mp-chip {
+    display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11.5px; font-weight: 600;
+    margin: 1px 4px 1px 0; white-space: nowrap;
+}
+.mp-chip-step { background: #eef7f1; color: #2e7d32; cursor: pointer; padding-right: 4px; }
+.mp-chip-step:hover { outline: 1px solid #2e7d32; }
+.mp-chip-x { margin-left: 6px; padding: 0 4px; border-radius: 3px; color: #5b8f68; font-size: 10px; }
+.mp-chip-x:hover { background: #d7eedd; color: var(--danger); }
+.mp-arrow { color: var(--text-muted); margin: 0 4px 0 0; font-size: 12px; }
+.mp-panel select.mp-add-step {
+    width: auto; padding: 3px 6px; border: 1px dashed var(--border); border-radius: 5px;
+    font-size: 12px; color: var(--primary); font-weight: 600; background: var(--panel); cursor: pointer;
+}
+
+/* step settings form */
+.mp-step-form { margin-top: 10px; border: 1px solid #bfe3cb; background: #f6fbf7; border-radius: 8px; padding: 10px 12px; }
+.mp-sf-head { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
+.mp-sf-group { font-size: 11.5px; color: var(--text-muted); font-weight: 400; }
+.mp-sf-body { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; font-size: 12.5px; }
+.mp-sf-body label { font-weight: 600; color: var(--text-muted); font-size: 12px; }
+.mp-sf-body label.mp-ck { font-weight: 400; color: var(--text); display: flex; gap: 6px; align-items: center; }
+.mp-w-num  { width: 80px; }
+.mp-w-text { width: 160px; }
+.mp-presets { font-size: 12px; }
+.mp-sf-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+
+/* sample rows */
+.mp-samples-wrap { border: 1px solid var(--border); border-radius: 8px; }
+#mpSamples code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+#mpSamples td.mp-outv { font-weight: 700; color: #2e7d32; }
+#mpSamples td.mp-outv-none { color: var(--text-muted); font-weight: 600; }
+#mpSamples td.mp-outv-fail { color: var(--danger); }
+.mp-hit {
+    display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: var(--primary-light); color: var(--primary);
+}
+.mp-hit.mp-hit-else { background: var(--inactive-bg); color: var(--inactive); }
+
+/* Lookup table output + Lookup Table section */
+.mp-lk-prev { margin-top: 8px; }
+.mp-lk-mini { border-collapse: collapse; font-size: 12px; min-width: 320px; max-width: 100%; }
+.mp-lk-mini th { text-align: left; padding: 5px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); background: var(--bg); border: 1px solid var(--border); }
+.mp-lk-mini td { padding: 5px 10px; border: 1px solid var(--border); }
+.mp-lk-meta { margin-top: 6px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.mp-out-what .mp-lbl { margin-left: 6px; }
+
+.mp-lk-panel { margin-top: 16px; }
+.mp-lk-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; }
+.mp-lk-main .field { margin-bottom: 14px; }
+.mp-lk-main .field input { width: 100%; box-sizing: border-box; }
+.mp-lk-grid { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; margin-bottom: 10px; }
+.mp-lk-grid input {
+    padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; font-size: 12.5px;
+    font-family: inherit; color: var(--text); background: var(--panel); min-width: 0; width: 100%; box-sizing: border-box;
+}
+.mp-lk-panel input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0,48,73,.1); }
+.mp-lk-side p { margin: 0 0 10px; }
+.mp-lk-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+@media (max-width: 640px) { .mp-lk-layout { grid-template-columns: 1fr; } }
+
+@media (max-width: 640px) {
+    .mp-cond-row  { grid-template-columns: 1fr 1fr; }
+    .mp-then-row  { grid-template-columns: 1fr; }
+}
+
+/* ── 14. DASHBOARD (client activity overview) ── */
+.client-picker { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 18px; font-weight: 700; font-family: var(--font-head); color: var(--primary); min-width: 260px; background: #fff; }
+.dash-client-label { display: block; font-size: 11.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+.stat-card.is-success .stat-value { color: var(--success); }
+.stat-card.is-pending .stat-value { color: var(--warn); }
+.stat-card.is-danger  .stat-value { color: var(--danger); }
+.stat-note { font-size: 12px; color: var(--text-muted); }
+.ic { width: 15px; height: 15px; flex-shrink: 0; }
+.iss { position: relative; display: inline-flex; gap: 14px; align-items: center; cursor: default; outline: none; }
+.iss-crit, .iss-warn { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.iss-crit { color: var(--danger); }
+.iss-warn { color: var(--warn); }
+.iss-none { color: var(--success); font-weight: 600; }
+#issTip { position: fixed; z-index: 1000; white-space: pre; background: #1f2937; color: #fff; font-size: 12px; line-height: 1.6; padding: 8px 12px; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.18); pointer-events: none; display: none; }
+.iss-legend { display: inline-flex; gap: 10px; align-items: center; }
+.iss-legend .ic { width: 12px; height: 12px; }
+.iss-legend .iss-crit, .iss-legend .iss-warn { font-weight: 500; gap: 4px; }
+.act-file { font-size: 11.5px; color: var(--text-muted); font-weight: 400; margin-top: 2px; }
+.data-table td.num, .data-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.dash-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dash-filters select { padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; background: #fff; }
+.dash-table-wrap { overflow-x: auto; }
+.dash-table tbody tr[data-href] { cursor: pointer; }
+.dash-foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 18px; font-size: 12.5px; color: var(--text-muted); gap: 8px; flex-wrap: wrap; }
+.dash-empty { text-align: center; color: var(--text-muted); padding: 22px; }
+
+/* ── 15. PROCESS SUMMARY (Dashboard > Activity) ── */
+.step-indicator { display: flex; align-items: center; margin-bottom: 22px; }
+.step-indicator .step-node { font-size: 12.5px; }
+.step-indicator .step-line { margin: 0 8px; }
+.step-node.fail .step-circle { background: var(--danger); color: #fff; }
+.step-node.fail { color: var(--text); }
+.stat-delta.pending { color: var(--warn); }
+.proc-toggle { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-top: 1px solid var(--border); font-size: 13px; }
+.proc-toggle:hover { background: #fafbfc; }
+.proc-label { font-weight: 600; color: var(--primary); }
+.chev { display: inline-block; font-size: 13px; color: var(--text-muted); transition: transform .15s; width: 12px; }
+#procInfo.open .chev { transform: rotate(90deg); }
+.proc-summary { font-size: 12.5px; color: var(--text-muted); margin-left: auto; text-align: right; }
+.act-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 24px; font-size: 12.5px; }
+.act-meta > div { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.act-meta .span2 { grid-column: span 2; }
+@media (max-width: 900px) { .act-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mix-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--inactive-bg); margin: 4px 0 10px; }
+.mix-bar span { display: block; height: 100%; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.scale-note { font-size: 12px; color: var(--text-muted); padding: 10px 18px; border-top: 1px solid var(--border); background: #fafbfc; }
+.comment { display: flex; gap: 12px; margin-bottom: 16px; }
+.comment-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+.comment-bubble { flex: 1; background: #f8f9fc; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; min-width: 0; }
+.comment-meta { font-size: 11.5px; color: var(--text-muted); margin-bottom: 5px; }
+.comment-meta strong { color: var(--text); }
+.comment-text { font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment-actions { font-size: 11.5px; color: var(--text-muted); margin-top: 6px; display: flex; gap: 12px; }
+.comment-actions button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; color: var(--primary); }
+.sum-back { display: inline-block; margin-bottom: 12px; color: var(--primary); font-weight: 600; font-size: 13px; text-decoration: none; }
+.warn-toggle-label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-muted); font-weight: 600; cursor: pointer; margin-right: 4px; }

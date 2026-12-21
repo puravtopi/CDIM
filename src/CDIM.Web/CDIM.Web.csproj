@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>CDIM.Web</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Controllers\ClientsController_old.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Remove="Views\Clients\Packages-1.cshtml" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CDIM.Core\CDIM.Core.csproj" />
+    <ProjectReference Include="..\CDIM.Infrastructure\CDIM.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

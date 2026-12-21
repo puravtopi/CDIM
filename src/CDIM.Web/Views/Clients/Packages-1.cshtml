@@ -1,0 +1,2130 @@
+@model CDIM.Web.Models.ViewModels.ClientPackagesViewModel
+@{
+    ViewData["Title"] = $"{Model.ClientName} — Packages";
+    var selPkgId = Model.SelectedPackageId;
+    var cfg = Model.SelectedConfig;
+    var rules = Model.SelectedRules;
+}
+
+@* ── Toast ──────────────────────────────────────────────────────────────── *@
+@if (TempData["Success"] is string ok)
+{
+    <div class="toast toast-success" role="alert">@ok</div>
+}
+@if (TempData["Error"] is string err)
+{
+    <div class="toast toast-error" role="alert">@err</div>
+}
+
+<div class="page-header">
+    <div class="breadcrumb">
+        <a asp-action="Index">Clients</a>
+        <span class="sep">/</span>
+        <span>@Model.ClientName</span>
+    </div>
+    <div class="page-actions">
+        <a asp-action="AddPackage" asp-route-clientId="@Model.ClientId" class="btn btn-primary">
+            <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" /></svg>
+            Add Package
+        </a>
+    </div>
+</div>
+
+@* ── Split panel ─────────────────────────────────────────────────────────── *@
+<div class="split-panel">
+
+    @* ── Left sidebar: package list ──────────────────────────────────────── *@
+    <aside class="pkg-sidebar" style="background:#f0f4f8;">
+        <div class="sidebar-label">Packages</div>
+        @foreach (var p in Model.Packages)
+        {
+            var isSelected = p.ClientPackageId == selPkgId;
+            <a href="@Url.Action("Packages", new { clientId = Model.ClientId, pkg = p.ClientPackageId })"
+               class="pkg-item @(isSelected ? "is-selected" : "") @(!p.IsActive ? "is-inactive" : "")">
+                <span class="pkg-name">@p.PackageName</span>
+                <span class="pkg-badges">
+                    @if (p.IsDefault)
+                    {
+                        <span class="badge badge-default">Default</span>
+                    }
+                    @if (!p.IsActive)
+                    {
+                        <span class="badge badge-muted">Inactive</span>
+                    }
+                </span>
+            </a>
+        }
+        @if (!Model.Packages.Any())
+        {
+            <p class="sidebar-empty">No packages yet.</p>
+        }
+    </aside>
+
+    @* ── Right panel ─────────────────────────────────────────────────────── *@
+    <section class="pkg-detail">
+        @if (selPkgId is null || cfg is null)
+        {
+            <div class="empty-state">
+                <p>Select a package from the sidebar.</p>
+            </div>
+        }
+        else
+        {
+            var selPkg = Model.Packages.First(p => p.ClientPackageId == selPkgId);
+
+            @* Package header *@
+            <div class="detail-header">
+                <div>
+                    <h2 class="detail-title">@cfg.PackageName</h2>
+                    <div class="detail-meta">
+                        <span>Inbound: <code>@selPkg.SftpInboundPath</code></span>
+                        <span class="dot">·</span>
+                        <span>Outbound: <code>@selPkg.SftpOutboundPath</code></span>
+                    </div>
+                </div>
+                <div class="detail-actions">
+                    <a asp-action="EditPackage" asp-route-clientPackageId="@selPkgId" asp-route-clientId="@Model.ClientId"
+                       class="btn btn-ghost btn-sm">Edit Package</a>
+
+                    @if (!selPkg.IsDefault)
+                    {
+                        <form asp-action="SetDefaultPackage" method="post" style="display:inline">
+                            <input type="hidden" name="clientId" value="@Model.ClientId" />
+                            <input type="hidden" name="clientPackageId" value="@selPkgId" />
+                            @Html.AntiForgeryToken()
+                            <button class="btn btn-ghost btn-sm">Set Default</button>
+                        </form>
+                    }
+
+                    <form asp-action="TogglePackageActive" method="post" style="display:inline">
+                        <input type="hidden" name="clientId" value="@Model.ClientId" />
+                        <input type="hidden" name="clientPackageId" value="@selPkgId" />
+                        <input type="hidden" name="activate" value="@(!selPkg.IsActive)" />
+                        @Html.AntiForgeryToken()
+                        <button class="btn btn-ghost btn-sm @(selPkg.IsActive ? "btn-danger-ghost" : "")">
+                            @(selPkg.IsActive ? "Deactivate" : "Activate")
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            @* ── Tabs ──────────────────────────────────────────────────────── *@
+            <div class="tabs" id="pkg-tabs">
+                <button class="tab is-active" data-tab="rules">Validation Rules</button>
+                <button class="tab" data-tab="config">Package Config</button>
+                <button class="tab" data-tab="delivery">Delivery</button>
+                <button class="tab" data-tab="notify">Notifications</button>
+                <button class="tab" data-tab="fields">Source Fields</button>
+            </div>
+
+            @* ── Tab: Validation Rules ─────────────────────────────────────── *@
+            <div class="tab-panel is-active" id="tab-rules">
+                <div class="rules-toolbar">
+                    <h3 class="section-title">Validation Rules</h3>
+                    <button class="btn btn-primary btn-sm" onclick="openAddRuleModal()">
+                        <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" /></svg>
+                        Add Rule
+                    </button>
+                </div>
+
+                @if (!rules.Any())
+                {
+                    <div class="empty-state-sm">No validation rules configured for this package.</div>
+                }
+                else
+                {
+                    <div class="rules-list">
+                        @foreach (var r in rules.OrderBy(x => x.SortOrder).ThenBy(x => x.RuleId))
+                        {
+                            <div class="rule-row @(!r.IsActive ? "rule-inactive" : "")">
+                                <div class="rule-left">
+                                    <span class="rule-type-badge type-@r.RuleType">@RuleTypeLabel(r.RuleType)</span>
+                                    <div class="rule-info">
+                                        <span class="rule-name">@r.RuleName</span>
+                                        @if (!string.IsNullOrWhiteSpace(r.ConfigSummary))
+                                        {
+                                            <span class="rule-summary">@r.ConfigSummary</span>
+                                        }
+                                        else if (!string.IsNullOrWhiteSpace(r.Description))
+                                        {
+                                            <span class="rule-summary">@r.Description</span>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="rule-actions">
+                                    @* Edit *@
+                                    <button class="btn-icon edit-rule-btn"
+                                            title="Edit @r.RuleName"
+                                            data-rule-id="@r.RuleId"
+                                            data-rule-name="@r.RuleName"
+                                            data-description="@(r.Description ?? string.Empty)"
+                                            data-rule-type="@r.RuleType"
+                                            data-rule-config="@Html.Raw(System.Net.WebUtility.HtmlEncode(r.RuleConfig ?? "{}"  ))">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                    </button>
+
+                                    @* Enable / Disable *@
+                                    <form asp-action="ToggleValidationRule" method="post" style="display:inline">
+                                        <input type="hidden" name="clientId" value="@Model.ClientId" />
+                                        <input type="hidden" name="clientPackageId" value="@selPkgId" />
+                                        <input type="hidden" name="ruleId" value="@r.RuleId" />
+                                        <input type="hidden" name="activate" value="@(!r.IsActive)" />
+                                        @Html.AntiForgeryToken()
+                                        @if (r.IsActive)
+                                        {
+                                            <button class="btn-icon icon-warning" title="Disable @r.RuleName" type="submit">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/></svg>
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button class="btn-icon icon-success" title="Enable @r.RuleName" type="submit">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+                                            </button>
+                                        }
+                                    </form>
+
+                                    @* Delete *@
+                                    <form asp-action="DeleteValidationRule" method="post" style="display:inline"
+                                          onsubmit="return confirm('Delete rule &quot;@r.RuleName&quot;?')">
+                                        <input type="hidden" name="clientId" value="@Model.ClientId" />
+                                        <input type="hidden" name="clientPackageId" value="@selPkgId" />
+                                        <input type="hidden" name="ruleId" value="@r.RuleId" />
+                                        @Html.AntiForgeryToken()
+                                        <button class="btn-icon icon-danger" title="Delete @r.RuleName" type="submit">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            @* ── Tab: Package Config ───────────────────────────────────────── *@
+            <div class="tab-panel" id="tab-config">
+                <form asp-action="SavePackageConfig" method="post">
+                    <input type="hidden" name="clientId" value="@Model.ClientId" />
+                    <input type="hidden" name="clientPackageId" value="@selPkgId" />
+                    @Html.AntiForgeryToken()
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label asp-for="SelectedConfig!.ErrorThresholdPct">Error Threshold %</label>
+                            <input asp-for="SelectedConfig!.ErrorThresholdPct" type="number" min="0" max="100" class="form-control" />
+                        </div>
+                        <div class="form-group check-group">
+                            <label><input asp-for="SelectedConfig!.RequireSsnForActive" type="checkbox" /> Require SSN for Active Records</label>
+                            <label><input asp-for="SelectedConfig!.EnforceDateFormat" type="checkbox" /> Enforce Date Format</label>
+                            <label><input asp-for="SelectedConfig!.DuplicateSsnCheck" type="checkbox" /> Duplicate SSN Check</label>
+                            <label><input asp-for="SelectedConfig!.ValidateStatusValues" type="checkbox" /> Validate Status Values</label>
+                            <label><input asp-for="SelectedConfig!.AutoMapStatusValues" type="checkbox" /> Auto-Map Status Values</label>
+                            <label><input asp-for="SelectedConfig!.RequireManifestCount" type="checkbox" /> Require Manifest Count</label>
+                            <label><input asp-for="SelectedConfig!.AllowPartialDelivery" type="checkbox" /> Allow Partial Delivery</label>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save Config</button>
+                    </div>
+                </form>
+            </div>
+
+            @* ── Tab: Delivery ─────────────────────────────────────────────── *@
+            <div class="tab-panel" id="tab-delivery">
+                <form asp-action="SavePackageConfig" method="post">
+                    <input type="hidden" name="clientId" value="@Model.ClientId" />
+                    <input type="hidden" name="clientPackageId" value="@selPkgId" />
+                    @Html.AntiForgeryToken()
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label asp-for="SelectedConfig!.DeliveryMethod">Delivery Method</label>
+                            <select asp-for="SelectedConfig!.DeliveryMethod" class="form-control">
+                                <option value="Download">Download</option>
+                                <option value="Sftp">SFTP</option>
+                                <option value="Both">Both</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label asp-for="SelectedConfig!.SftpOutboundPath">SFTP Outbound Path</label>
+                            <input asp-for="SelectedConfig!.SftpOutboundPath" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save Delivery</button>
+                    </div>
+                </form>
+            </div>
+
+            @* ── Tab: Source Fields ────────────────────────────────────────── *@
+            <div class="tab-panel" id="tab-fields">
+                @{
+                    var sourceFields = Model.SourceFields ?? new List<CDIM.Web.Models.ViewModels.SourceFieldDto>();
+                    var sfOrdered    = sourceFields.OrderBy(x => x.SortOrder).ThenBy(x => x.FieldId).ToList();
+                }
+
+                <div class="rules-toolbar">
+                    <h3 class="section-title">Source Fields</h3>
+                    <div style="display:flex;gap:.5rem;align-items:center;">
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="openModal('modal-import-fields')">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                            Import from Excel
+                        </button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="sf-add-row-btn" onclick="sfAddRow()">
+                            <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" /></svg>
+                            Add Row
+                        </button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="sfSubmitForm()">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                            Save All
+                        </button>
+                    </div>
+                </div>
+
+                <form id="sf-save-all-form" asp-action="SaveAllSourceFields" method="post">
+                    <input type="hidden" name="ClientId"        value="@Model.ClientId" />
+                    <input type="hidden" name="ClientPackageId" value="@selPkgId" />
+
+                    <div class="fields-table-wrap">
+                        <table class="fields-table inbound-layout-table" id="sf-inline-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:36px;text-align:center;">#</th>
+                                    <th>COLUMN NAME <span style="font-weight:400;opacity:.6;">(SOURCE)</span></th>
+                                    <th style="width:120px;">DATA TYPE</th>
+                                    <th style="width:80px;text-align:center;">REQUIRED</th>
+                                    <th style="width:100px;">MAX LENGTH</th>
+                                    <th>FORMAT / PATTERN</th>
+                                    <th style="width:36px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="sf-tbody">
+                                @for (int i = 0; i < sfOrdered.Count; i++)
+                                {
+                                    var f = sfOrdered[i];
+                                    <tr class="sf-row" data-row="@i">
+                                        <td class="sf-row-num" style="text-align:center;color:var(--text-muted,#6b7280);font-size:.8rem;">@(i + 1)</td>
+                                        <td>
+                                            <input type="hidden" name="Rows[@i].FieldId" value="@f.FieldId" />
+                                            <input type="hidden" name="Rows[@i].SortOrder" value="@((i + 1) * 10)" />
+                                            <input type="text"   name="Rows[@i].FieldName"
+                                                   class="form-control form-control-sm"
+                                                   value="@f.FieldName"
+                                                   placeholder="e.g. MemberID"
+                                                   required maxlength="200" />
+                                        </td>
+                                        <td>
+                                            <select name="Rows[@i].DataType" class="form-control form-control-sm sf-datatype-select" data-val="@f.DataType">
+                                                <option value="String">String</option>
+                                                <option value="Number">Number</option>
+                                                <option value="Date">Date</option>
+                                                <option value="Boolean">Boolean</option>
+                                            </select>
+                                        </td>
+                                        <td style="text-align:center;">
+                                            <input type="checkbox" name="Rows[@i].IsRequired" value="true"
+                                                   @(f.IsRequired ? "checked" : null) class="sf-checkbox" />
+                                        </td>
+                                        <td>
+                                            <input type="number" name="Rows[@i].MaxLength"
+                                                   class="form-control form-control-sm"
+                                                   value="@(f.MaxLength.HasValue ? f.MaxLength.Value.ToString() : "")"
+                                                   min="1" max="99999" placeholder="—" />
+                                        </td>
+                                        <td>
+                                            <input type="text" name="Rows[@i].FormatPattern"
+                                                   class="form-control form-control-sm"
+                                                   value="@(f.FormatPattern ?? "")"
+                                                   placeholder="e.g. MM/DD/YYYY" maxlength="200" />
+                                        </td>
+                                        <td style="text-align:center;">
+                                            <form asp-action="DeleteSourceField" method="post" style="display:inline;"
+                                                  onsubmit="return confirm('Delete field &quot;@f.FieldName&quot;?')">
+                                                <input type="hidden" name="clientId"         value="@Model.ClientId" />
+                                                <input type="hidden" name="clientPackageId"  value="@selPkgId" />
+                                                <input type="hidden" name="fieldId"          value="@f.FieldId" />
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn-icon icon-danger sf-delete-db-btn" title="Delete row">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if (!sfOrdered.Any())
+                    {
+                        <div class="empty-state-sm" id="sf-empty-hint">No source fields configured. Click <strong>Add Row</strong> to begin, or <strong>Import from Excel</strong>.</div>
+                    }
+                </form>
+            </div>
+
+            @* ── Tab: Notifications ────────────────────────────────────────── *@
+            <div class="tab-panel" id="tab-notify">
+                <form asp-action="SavePackageConfig" method="post">
+                    <input type="hidden" name="clientId" value="@Model.ClientId" />
+                    <input type="hidden" name="clientPackageId" value="@selPkgId" />
+                    @Html.AntiForgeryToken()
+
+                    <div class="form-group check-group">
+                        <label><input asp-for="SelectedConfig!.NotifyOnSuccess" type="checkbox" /> Notify on Success</label>
+                        <label><input asp-for="SelectedConfig!.NotifyOnError" type="checkbox" /> Notify on Error</label>
+                    </div>
+                    <div class="form-group">
+                        <label>Notification Emails</label>
+                        <div id="email-list">
+                            @for (int i = 0; i < cfg.NotifyEmails.Count; i++)
+                            {
+                                <div class="email-row">
+                                    <input name="SelectedConfig.NotifyEmails[@i]" value="@cfg.NotifyEmails[i]"
+                                           type="email" class="form-control" />
+                                    <button type="button" class="btn btn-ghost btn-xs btn-danger-ghost" onclick="this.parentElement.remove()">×</button>
+                                </div>
+                            }
+                        </div>
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="addEmailRow()">+ Add Email</button>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save Notifications</button>
+                    </div>
+                </form>
+            </div>
+        }
+    </section>
+</div>
+
+@* Add Field Modal removed — source fields now use inline-editable table *@
+
+@* ══════════════════════════════════════════════════════════════════════════
+   IMPORT FROM EXCEL MODAL
+   ══════════════════════════════════════════════════════════════════════════ *@
+<div id="modal-import-fields" class="modal-overlay" hidden>
+    <div class="modal-box" style="max-width:520px;">
+        <div class="modal-header">
+            <h3 class="modal-title">Import Fields from Excel</h3>
+            <button class="modal-close" onclick="closeImportModal()">×</button>
+        </div>
+
+        @* Step 1: file picker *@
+        <div id="import-step-pick" class="modal-body">
+            <p class="import-hint">
+                Select an Excel file (.xlsx / .xls / .csv). The <strong>first row</strong> (column headers) will be read as field names.
+            </p>
+            <div class="form-group">
+                <label for="excel-file-input">Choose File <span class="req">*</span></label>
+                <input id="excel-file-input" type="file" accept=".xlsx,.xls,.csv"
+                       class="form-control" onchange="handleExcelFile(this)" />
+            </div>
+            <div id="import-parse-error" class="import-error" hidden></div>
+        </div>
+
+        @* Step 2: preview & select *@
+        <div id="import-step-preview" hidden>
+            <div class="modal-body" style="max-height:340px;overflow-y:auto;">
+                <p class="import-hint" style="margin-bottom:.75rem;">
+                    <strong id="import-col-count"></strong> column(s) found. Tick the ones you want to add as source fields.
+                </p>
+                <div id="import-mismatch-error" hidden
+                     style="background:#fef2f2;border:1px solid #fca5a5;border-radius:6px;padding:.75rem 1rem;margin-bottom:.75rem;font-size:.85rem;color:#991b1b;">
+                    <strong>⚠ Column mismatch detected.</strong>
+                    <div id="import-mismatch-detail" style="margin-top:.4rem;line-height:1.6;"></div>
+                </div>
+                <div style="display:flex;gap:.5rem;margin-bottom:.75rem;">
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="setAllImportChecks(true)">Select All</button>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="setAllImportChecks(false)">Deselect All</button>
+                </div>
+                <div id="import-fields-list" class="import-checklist"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" onclick="closeImportModal()">Cancel</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="resetImportStep()">← Back</button>
+                <form id="import-fields-form" asp-action="ImportSourceFields" method="post" style="display:inline;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="ClientId"        value="@Model.ClientId" />
+                    <input type="hidden" name="ClientPackageId" value="@selPkgId" />
+                    <div id="import-hidden-fields"></div>
+                    <button type="submit" class="btn btn-primary" id="import-submit-btn">
+                        Add Selected Fields
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ══════════════════════════════════════════════════════════════════════════
+   ADD RULE MODAL
+   ══════════════════════════════════════════════════════════════════════════ *@
+@* Source fields JSON + datalist for rule target-field chips / autocomplete *@
+<script>window._sourceFields = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SourceFields.Select(f => f.FieldName).ToList()));</script>
+<datalist id="source-fields-list">
+    @foreach (var sf in Model.SourceFields) { <option value="@sf.FieldName" /> }
+</datalist>
+
+<div id="modal-add-rule" class="modal-overlay" hidden>
+    <div class="modal-box modal-lg">
+        <div class="modal-header">
+            <h3 class="modal-title">Add Validation Rule</h3>
+            <button class="modal-close" onclick="closeModal('modal-add-rule')">×</button>
+        </div>
+        <form asp-action="AddValidationRule" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="ClientId" value="@Model.ClientId" />
+            <input type="hidden" name="ClientPackageId" value="@selPkgId" />
+
+            <div class="modal-body">
+                @* Basic info *@
+                <div class="form-group">
+                    <label for="add-RuleName">Rule Name <span class="req">*</span></label>
+                    <input id="add-RuleName" name="RuleName" class="form-control" required maxlength="200" placeholder="e.g. Required Member ID" />
+                </div>
+                <div class="form-group">
+                    <label for="add-Description">Description</label>
+                    <input id="add-Description" name="Description" class="form-control" maxlength="500" />
+                </div>
+
+                @* Rule type picker *@
+                <div class="form-group">
+                    <label for="add-RuleType">Rule Type <span class="req">*</span></label>
+                    <select id="add-RuleType" name="RuleType" class="form-control" onchange="syncRuleType('add', this.value)">
+                        <option value="required">Required Field(s)</option>
+                        <option value="no_duplicate">No Duplicate</option>
+                        <option value="conditional_required">Conditional Required</option>
+                        <option value="allowed_values">Allowed Values</option>
+                        <option value="regex">Regex Pattern</option>
+                        <option value="formula">Formula / Calculation</option>
+                        <option value="range">Numeric Range</option>
+                        <option value="date_format">Date Format</option>
+                    </select>
+                </div>
+
+                @* ── Type-specific sections ──────────────────────────────── *@
+
+                @* required *@
+                <div class="config-section" id="add-section-required">
+                    <div class="config-section-title">Required Field Configuration</div>
+                    <div class="form-group">
+                        <label>Target Field(s) <span class="req">*</span></label>
+                        <input name="TargetField" class="form-control" placeholder="e.g. MemberID, LastName, FirstName (comma-separated)" />
+                        <span class="hint">Comma-separate multiple field names. All listed fields must be non-empty in every row.</span>
+                    </div>
+                </div>
+
+                @* no_duplicate *@
+                <div class="config-section hidden" id="add-section-no_duplicate">
+                    <div class="config-section-title">No Duplicate Configuration</div>
+                    <div class="form-group">
+                        <label>Field Name <span class="req">*</span></label>
+                        <input name="TargetField" class="form-control" placeholder="e.g. MemberID" />
+                        <span class="hint">The column that must contain unique values across the entire file.</span>
+                    </div>
+                </div>
+
+                @* regex *@
+                <div class="config-section hidden" id="add-section-regex">
+                    <div class="config-section-title">Regex Pattern Configuration</div>
+                    <div class="form-group">
+                        <label>Field Name <span class="req">*</span></label>
+                        <input name="TargetField" class="form-control" placeholder="e.g. SSN" />
+                    </div>
+                    <div class="form-group">
+                        <label>Regex Pattern <span class="req">*</span></label>
+                        <input name="Pattern" class="form-control font-mono" id="add-pattern-input"
+                               placeholder="e.g. ^\d{9}$" oninput="previewRegex('add')" />
+                    </div>
+                    <div class="regex-preview" id="add-regex-preview" hidden>
+                        <div class="form-group">
+                            <label>Test Value</label>
+                            <div class="regex-test-row">
+                                <input id="add-regex-test" class="form-control" placeholder="Enter a sample value to test"
+                                       oninput="previewRegex('add')" />
+                                <span id="add-regex-result" class="regex-result"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @* formula *@
+                <div class="config-section hidden" id="add-section-formula">
+                    <div class="config-section-title">Formula / Calculation Configuration</div>
+                    <div class="form-group">
+                        <label>Fields Used (comma-separated) <span class="req">*</span></label>
+                        <input name="TargetField" class="form-control" placeholder="e.g. TotalPremium, EmployerPremium, EmployeePremium" />
+                    </div>
+                    <div class="form-group">
+                        <label>Expression <span class="req">*</span></label>
+                        <input name="Expression" class="form-control font-mono" placeholder="e.g. TotalPremium = EmployerPremium + EmployeePremium" />
+                        <span class="hint">Use field names as variables. Supported: +  −  ×  ÷  ( )</span>
+                    </div>
+                    <div class="form-group">
+                        <label>Tolerance (decimal)</label>
+                        <input name="Tolerance" class="form-control" type="number" step="0.0001" min="0" placeholder="e.g. 0.01" />
+                        <span class="hint">Acceptable floating-point rounding difference. Leave blank for exact match.</span>
+                    </div>
+                </div>
+
+                @* conditional_required *@
+                <div class="config-section hidden" id="add-section-conditional_required">
+                    <div class="config-section-title">Conditional Required Configuration</div>
+                    <div class="form-group">
+                        <label>Required Field <span class="req">*</span></label>
+                        <input name="TargetField" class="form-control" placeholder="e.g. TerminationDate" />
+                        <span class="hint">This field must be non-empty when the condition is met.</span>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Condition Field <span class="req">*</span></label>
+                            <input name="ConditionField" class="form-control" placeholder="e.g. Status" />
+                        </div>
+                        <div class="form-group">
+                            <label>Condition Value <span class="req">*</span></label>
+                            <input name="ConditionValue" class="form-control" placeholder="e.g. T" />
+                            <span class="hint">Rule triggers when Condition Field equals this value.</span>
+                        </div>
+                    </div>
+                </div>
+
+                @* allowed_values *@
+                <div class="config-section hidden" id="add-section-allowed_values">
+                    <div class="config-section-title">Allowed Values Configuration</div>
+                    <div class="form-group">
+                        <label>Field Name <span class="req">*</span></label>
+                        <input name="TargetField" class="form-control" placeholder="e.g. Status" />
+                    </div>
+                    <div class="form-group">
+                        <label>Allowed Values <span class="req">*</span></label>
+                        <input name="AllowedValues" class="form-control" placeholder="e.g. A, T, I" />
+                        <span class="hint">Comma-separated list. The field value must exactly match one of these (case-insensitive).</span>
+                    </div>
+                </div>
+
+                @* range *@
+                <div class="config-section hidden" id="add-section-range">
+                    <div class="config-section-title">Numeric Range Configuration</div>
+                    <div class="form-group">
+                        <label>Field Name <span class="req">*</span></label>
+                        <input name="TargetField" class="form-control" placeholder="e.g. Age" />
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Min Value</label>
+                            <input name="MinValue" class="form-control" placeholder="e.g. 0" />
+                        </div>
+                        <div class="form-group">
+                            <label>Max Value</label>
+                            <input name="MaxValue" class="form-control" placeholder="e.g. 120" />
+                        </div>
+                    </div>
+                </div>
+
+                @* date_format *@
+                <div class="config-section hidden" id="add-section-date_format">
+                    <div class="config-section-title">Date Format Configuration</div>
+                    <div class="form-group">
+                        <label>Field Name <span class="req">*</span></label>
+                        <input name="TargetField" class="form-control" placeholder="e.g. DateOfBirth" />
+                    </div>
+                    <div class="form-group">
+                        <label>Expected Format <span class="req">*</span></label>
+                        <input name="DateFormat" class="form-control font-mono" placeholder="e.g. MM/dd/yyyy" list="date-format-suggestions" />
+                        <datalist id="date-format-suggestions">
+                            <option value="MM/dd/yyyy" />
+                            <option value="yyyy-MM-dd" />
+                            <option value="MM-dd-yyyy" />
+                            <option value="dd/MM/yyyy" />
+                            <option value="yyyyMMdd" />
+                        </datalist>
+                    </div>
+                </div>
+
+                @* Shared: custom error message *@
+                <div class="form-group mt-3">
+                    <label>Error Message Override <span class="optional">(optional)</span></label>
+                    <input name="CustomMessage" class="form-control" placeholder="Custom message shown when validation fails" />
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" onclick="closeModal('modal-add-rule')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Add Rule</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@* ══════════════════════════════════════════════════════════════════════════
+   EDIT RULE MODAL
+   ══════════════════════════════════════════════════════════════════════════ *@
+<div id="modal-edit-rule" class="modal-overlay" hidden>
+    <div class="modal-box modal-lg">
+        <div class="modal-header">
+            <h3 class="modal-title">Edit Validation Rule</h3>
+            <button class="modal-close" onclick="closeModal('modal-edit-rule')">×</button>
+        </div>
+        <form asp-action="EditValidationRule" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" id="edit-RuleId" name="RuleId" />
+            <input type="hidden" name="ClientId" value="@Model.ClientId" />
+            <input type="hidden" name="ClientPackageId" value="@selPkgId" />
+
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="edit-RuleName">Rule Name <span class="req">*</span></label>
+                    <input id="edit-RuleName" name="RuleName" class="form-control" required maxlength="200" />
+                </div>
+                <div class="form-group">
+                    <label for="edit-Description">Description</label>
+                    <input id="edit-Description" name="Description" class="form-control" maxlength="500" />
+                </div>
+                <div class="form-group">
+                    <label for="edit-RuleType">Rule Type <span class="req">*</span></label>
+                    <select id="edit-RuleType" name="RuleType" class="form-control" onchange="syncRuleType('edit', this.value)">
+                        <option value="required">Required Field(s)</option>
+                        <option value="no_duplicate">No Duplicate</option>
+                        <option value="conditional_required">Conditional Required</option>
+                        <option value="allowed_values">Allowed Values</option>
+                        <option value="regex">Regex Pattern</option>
+                        <option value="formula">Formula / Calculation</option>
+                        <option value="range">Numeric Range</option>
+                        <option value="date_format">Date Format</option>
+                    </select>
+                </div>
+
+                @* required *@
+                <div class="config-section" id="edit-section-required">
+                    <div class="config-section-title">Required Field Configuration</div>
+                    <div class="form-group">
+                        <label>Target Field(s)</label>
+                        <input id="edit-TargetField-required" name="TargetField" class="form-control" placeholder="e.g. MemberID, LastName (comma-separated)" />
+                        <span class="hint">All listed fields must be non-empty in every row.</span>
+                    </div>
+                </div>
+
+                @* no_duplicate *@
+                <div class="config-section hidden" id="edit-section-no_duplicate">
+                    <div class="config-section-title">No Duplicate Configuration</div>
+                    <div class="form-group">
+                        <label>Field Name</label>
+                        <input id="edit-TargetField-no_duplicate" name="TargetField" class="form-control" placeholder="e.g. MemberID" />
+                    </div>
+                </div>
+
+                @* regex *@
+                <div class="config-section hidden" id="edit-section-regex">
+                    <div class="config-section-title">Regex Pattern Configuration</div>
+                    <div class="form-group">
+                        <label>Field Name</label>
+                        <input id="edit-TargetField-regex" name="TargetField" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Regex Pattern</label>
+                        <input name="Pattern" id="edit-pattern-input" class="form-control font-mono" oninput="previewRegex('edit')" />
+                    </div>
+                    <div class="regex-preview" id="edit-regex-preview" hidden>
+                        <div class="form-group">
+                            <label>Test Value</label>
+                            <div class="regex-test-row">
+                                <input id="edit-regex-test" class="form-control" oninput="previewRegex('edit')" />
+                                <span id="edit-regex-result" class="regex-result"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @* formula *@
+                <div class="config-section hidden" id="edit-section-formula">
+                    <div class="config-section-title">Formula / Calculation Configuration</div>
+                    <div class="form-group">
+                        <label>Fields Used</label>
+                        <input id="edit-TargetField-formula" name="TargetField" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Expression</label>
+                        <input name="Expression" id="edit-Expression" class="form-control font-mono" />
+                    </div>
+                    <div class="form-group">
+                        <label>Tolerance</label>
+                        <input name="Tolerance" id="edit-Tolerance" class="form-control" type="number" step="0.0001" min="0" />
+                    </div>
+                </div>
+
+                @* conditional_required *@
+                <div class="config-section hidden" id="edit-section-conditional_required">
+                    <div class="config-section-title">Conditional Required Configuration</div>
+                    <div class="form-group">
+                        <label>Required Field</label>
+                        <input id="edit-TargetField-conditional_required" name="TargetField" class="form-control" placeholder="e.g. TerminationDate" />
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Condition Field</label>
+                            <input id="edit-ConditionField" name="ConditionField" class="form-control" placeholder="e.g. Status" />
+                        </div>
+                        <div class="form-group">
+                            <label>Condition Value</label>
+                            <input id="edit-ConditionValue" name="ConditionValue" class="form-control" placeholder="e.g. T" />
+                        </div>
+                    </div>
+                </div>
+
+                @* allowed_values *@
+                <div class="config-section hidden" id="edit-section-allowed_values">
+                    <div class="config-section-title">Allowed Values Configuration</div>
+                    <div class="form-group">
+                        <label>Field Name</label>
+                        <input id="edit-TargetField-allowed_values" name="TargetField" class="form-control" placeholder="e.g. Status" />
+                    </div>
+                    <div class="form-group">
+                        <label>Allowed Values</label>
+                        <input id="edit-AllowedValues" name="AllowedValues" class="form-control" placeholder="e.g. A, T, I" />
+                    </div>
+                </div>
+
+                @* range *@
+                <div class="config-section hidden" id="edit-section-range">
+                    <div class="config-section-title">Numeric Range Configuration</div>
+                    <div class="form-group">
+                        <label>Field Name</label>
+                        <input id="edit-TargetField-range" name="TargetField" class="form-control" />
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Min Value</label>
+                            <input name="MinValue" id="edit-MinValue" class="form-control" />
+                        </div>
+                        <div class="form-group">
+                            <label>Max Value</label>
+                            <input name="MaxValue" id="edit-MaxValue" class="form-control" />
+                        </div>
+                    </div>
+                </div>
+
+                @* date_format *@
+                <div class="config-section hidden" id="edit-section-date_format">
+                    <div class="config-section-title">Date Format Configuration</div>
+                    <div class="form-group">
+                        <label>Field Name</label>
+                        <input id="edit-TargetField-date_format" name="TargetField" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Expected Format</label>
+                        <input name="DateFormat" id="edit-DateFormat" class="form-control font-mono" list="date-format-suggestions" />
+                    </div>
+                </div>
+
+                <div class="form-group mt-3">
+                    <label>Error Message Override <span class="optional">(optional)</span></label>
+                    <input name="CustomMessage" id="edit-CustomMessage" class="form-control" />
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" onclick="closeModal('modal-edit-rule')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@* ══════════════════════════════════════════════════════════════════════════
+   STYLES
+   ══════════════════════════════════════════════════════════════════════════ *@
+<style>
+    /* ── Layout ── */
+    .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.25rem;
+    }
+
+    .breadcrumb {
+        font-size: .875rem;
+        color: var(--text-muted,#6b7280);
+    }
+
+        .breadcrumb a {
+            color: var(--accent,#2563eb);
+            text-decoration: none;
+        }
+
+            .breadcrumb a:hover {
+                text-decoration: underline;
+            }
+
+    .sep {
+        margin: 0 .4rem;
+    }
+
+    .page-actions {
+        display: flex;
+        gap: .5rem;
+    }
+
+    .split-panel {
+        display: grid;
+        grid-template-columns: 220px 1fr;
+        gap: 0;
+        border: 1px solid var(--border,#e5e7eb);
+        border-radius: .5rem;
+        overflow: hidden;
+        min-height: 600px;
+    }
+
+    /* ── Sidebar ── */
+    .pkg-sidebar {
+        background: #f0f4f8 !important;
+        border-right: 1px solid var(--border,#e5e7eb);
+        padding: .75rem 0;
+    }
+
+    .pkg-item {
+        color: #1f2733 !important;
+    }
+
+    .sidebar-label {
+        color: #6b7684 !important;
+    }
+
+    .sidebar-label {
+        font-size: .6875rem;
+        font-weight: 600;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: var(--text-muted,#6b7280);
+        padding: .25rem 1rem .5rem;
+    }
+
+    .pkg-item {
+        display: flex;
+        flex-direction: column;
+        gap: .2rem;
+        padding: .5rem 1rem;
+        cursor: pointer;
+        text-decoration: none;
+        color: var(--text,#111827);
+        border-left: 3px solid transparent;
+        transition: background .15s;
+    }
+
+        .pkg-item:hover {
+            background: var(--sidebar-hover,#f3f4f6);
+        }
+
+        .pkg-item.is-selected {
+            background: var(--sidebar-selected,#eff6ff);
+            border-left-color: var(--accent,#2563eb);
+        }
+
+        .pkg-item.is-inactive {
+            opacity: .55;
+        }
+
+    .pkg-name {
+        font-size: .875rem;
+        font-weight: 500;
+    }
+
+    .pkg-badges {
+        display: flex;
+        gap: .3rem;
+        flex-wrap: wrap;
+    }
+
+    .sidebar-empty {
+        font-size: .875rem;
+        color: var(--text-muted,#6b7280);
+        padding: .5rem 1rem;
+    }
+
+    /* ── Detail panel ── */
+    .pkg-detail {
+        padding: 1.25rem;
+        overflow: hidden;
+    }
+
+    .empty-state {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        color: var(--text-muted,#6b7280);
+        font-size: .875rem;
+    }
+
+    .detail-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 1rem;
+        margin-bottom: 1rem;
+        flex-wrap: wrap;
+    }
+
+    .detail-title {
+        font-size: 1.125rem;
+        font-weight: 600;
+        margin: 0 0 .25rem;
+    }
+
+    .detail-meta {
+        font-size: .8125rem;
+        color: var(--text-muted,#6b7280);
+        display: flex;
+        gap: .5rem;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    .detail-actions {
+        display: flex;
+        gap: .5rem;
+        flex-wrap: wrap;
+        flex-shrink: 0;
+    }
+
+    .dot {
+        opacity: .5;
+    }
+
+    /* ── Tabs ── */
+    .tabs {
+        display: flex;
+        gap: 0;
+        border-bottom: 1px solid var(--border,#e5e7eb);
+        margin-bottom: 1rem;
+    }
+
+    .tab {
+        padding: .5rem 1rem;
+        font-size: .875rem;
+        font-weight: 500;
+        color: var(--text-muted,#6b7280);
+        background: transparent;
+        border: none;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        margin-bottom: -1px;
+    }
+
+        .tab:hover {
+            color: var(--text,#111827);
+        }
+
+        .tab.is-active {
+            color: var(--accent,#2563eb);
+            border-bottom-color: var(--accent,#2563eb);
+        }
+
+    .tab-panel {
+        display: none;
+    }
+
+        .tab-panel.is-active {
+            display: block;
+        }
+
+    /* ── Rules list ── */
+    .rules-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: .75rem;
+    }
+
+    .section-title {
+        font-size: .9375rem;
+        font-weight: 600;
+        margin: 0;
+    }
+
+    .rules-list {
+        display: flex;
+        flex-direction: column;
+        gap: .5rem;
+    }
+
+    .rule-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: .75rem;
+        padding: .625rem .75rem;
+        background: var(--rule-bg,#f9fafb);
+        border: 1px solid var(--border,#e5e7eb);
+        border-radius: .375rem;
+    }
+
+        .rule-row.rule-inactive {
+            opacity: .55;
+        }
+
+    .rule-left {
+        display: flex;
+        gap: .625rem;
+        align-items: flex-start;
+        min-width: 0;
+        flex: 1;
+    }
+
+    .rule-info {
+        display: flex;
+        flex-direction: column;
+        gap: .15rem;
+        min-width: 0;
+    }
+
+    .rule-name {
+        font-size: .875rem;
+        font-weight: 500;
+    }
+
+    .rule-summary {
+        font-size: .8rem;
+        color: var(--text-muted,#6b7280);
+        font-family: monospace;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    .rule-actions {
+        display: flex;
+        gap: .35rem;
+        flex-shrink: 0;
+        align-items: center;
+    }
+
+    .empty-state-sm {
+        color: var(--text-muted,#6b7280);
+        font-size: .875rem;
+        padding: .75rem 0;
+    }
+
+    /* ── Rule type badges ── */
+    .rule-type-badge {
+        display: inline-block;
+        padding: .2rem .45rem;
+        border-radius: .25rem;
+        font-size: .6875rem;
+        font-weight: 600;
+        letter-spacing: .03em;
+        white-space: nowrap;
+        flex-shrink: 0;
+        margin-top: .1rem;
+    }
+
+    .type-required {
+        background: #dbeafe;
+        color: #1d4ed8;
+    }
+
+    .type-no_duplicate {
+        background: #fef3c7;
+        color: #92400e;
+    }
+
+    .type-regex {
+        background: #ede9fe;
+        color: #5b21b6;
+    }
+
+    .type-formula {
+        background: #d1fae5;
+        color: #065f46;
+    }
+
+    .type-range {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+    .type-date_format {
+        background: #e0f2fe;
+        color: #075985;
+    }
+
+    /* ── Badges ── */
+    .badge {
+        font-size: .6875rem;
+        font-weight: 600;
+        padding: .15rem .4rem;
+        border-radius: .25rem;
+    }
+
+    .badge-default {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+
+    .badge-muted {
+        background: #f3f4f6;
+        color: #6b7280;
+    }
+
+    /* ── Forms ── */
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px,1fr));
+        gap: 1rem;
+    }
+
+    .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+    }
+
+    .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: .35rem;
+    }
+
+        .form-group label {
+            font-size: .8125rem;
+            font-weight: 500;
+            color: var(--text,#374151);
+        }
+
+    .form-control {
+        padding: .45rem .625rem;
+        font-size: .875rem;
+        border: 1px solid var(--border,#d1d5db);
+        border-radius: .375rem;
+        background: var(--input-bg,#fff);
+        color: var(--text,#111827);
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--accent,#2563eb);
+            box-shadow: 0 0 0 2px rgba(37,99,235,.15);
+        }
+
+    .check-group {
+        gap: .5rem;
+    }
+
+        .check-group label {
+            display: flex;
+            align-items: center;
+            gap: .45rem;
+            font-weight: 400;
+            cursor: pointer;
+        }
+
+    .form-actions {
+        margin-top: 1rem;
+        display: flex;
+        gap: .5rem;
+    }
+
+    .hint {
+        font-size: .75rem;
+        color: var(--text-muted,#6b7280);
+    }
+
+    .mt-3 {
+        margin-top: 1rem;
+    }
+
+    .font-mono {
+        font-family: monospace;
+    }
+
+    .req {
+        color: #dc2626;
+    }
+
+    .optional {
+        color: var(--text-muted,#9ca3af);
+        font-size: .75rem;
+        font-weight: 400;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        padding: .45rem .875rem;
+        font-size: .875rem;
+        font-weight: 500;
+        border-radius: .375rem;
+        border: none;
+        cursor: pointer;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background .15s, box-shadow .15s;
+    }
+
+    .btn-primary {
+        background: var(--accent,#2563eb);
+        color: #fff;
+    }
+
+        .btn-primary:hover {
+            background: var(--accent-dark,#1d4ed8);
+        }
+
+    .btn-ghost {
+        background: transparent;
+        border: 1px solid var(--border,#d1d5db);
+        color: var(--text,#374151);
+    }
+
+        .btn-ghost:hover {
+            background: var(--surface-hover,#f3f4f6);
+        }
+
+    .btn-danger-ghost {
+        color: #dc2626;
+        border-color: #fca5a5;
+    }
+
+        .btn-danger-ghost:hover {
+            background: #fef2f2;
+        }
+
+    .btn-sm {
+        padding: .35rem .65rem;
+        font-size: .8125rem;
+    }
+
+    .btn-xs {
+        padding: .2rem .5rem;
+        font-size: .75rem;
+    }
+
+    /* ── Toast ── */
+    .toast {
+        padding: .6rem 1rem;
+        border-radius: .375rem;
+        font-size: .875rem;
+        margin-bottom: 1rem;
+    }
+
+    .toast-success {
+        background: #d1fae5;
+        color: #065f46;
+        border: 1px solid #6ee7b7;
+    }
+
+    .toast-error {
+        background: #fee2e2;
+        color: #991b1b;
+        border: 1px solid #fca5a5;
+    }
+
+    /* ── Modals ── */
+    [hidden] { display: none !important; }
+    .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,.45);
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+    }
+
+    .modal-box {
+        background: var(--modal-bg,#fff);
+        border-radius: .5rem;
+        box-shadow: 0 20px 60px rgba(0,0,0,.2);
+        display: flex;
+        flex-direction: column;
+        max-height: calc(100vh - 2rem);
+        overflow: hidden;
+        width: 100%;
+    }
+
+    .modal-lg {
+        max-width: 620px;
+    }
+
+    .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: .875rem 1.25rem;
+        border-bottom: 1px solid var(--border,#e5e7eb);
+        flex-shrink: 0;
+    }
+
+    .modal-title {
+        font-size: 1rem;
+        font-weight: 600;
+        margin: 0;
+    }
+
+    .modal-close {
+        background: transparent;
+        border: none;
+        font-size: 1.25rem;
+        cursor: pointer;
+        color: var(--text-muted,#6b7280);
+        line-height: 1;
+        padding: .2rem .4rem;
+        border-radius: .25rem;
+    }
+
+        .modal-close:hover {
+            background: var(--surface-hover,#f3f4f6);
+        }
+
+    .modal-body {
+        padding: 1.25rem;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: .75rem;
+        flex: 1;
+    }
+
+    .modal-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: .5rem;
+        padding: .875rem 1.25rem;
+        border-top: 1px solid var(--border,#e5e7eb);
+        flex-shrink: 0;
+    }
+
+    /* ── Config sections ── */
+    .config-section {
+        background: var(--section-bg,#f8fafc);
+        border: 1px solid var(--border,#e5e7eb);
+        border-radius: .375rem;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: .625rem;
+    }
+
+        .config-section.hidden {
+            display: none;
+        }
+
+    .config-section-title {
+        font-size: .75rem;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: var(--accent,#2563eb);
+    }
+
+    /* ── Regex preview ── */
+    .regex-test-row {
+        display: flex;
+        gap: .5rem;
+        align-items: center;
+    }
+
+        .regex-test-row .form-control {
+            flex: 1;
+        }
+
+    .regex-result {
+        font-size: .875rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+        .regex-result.match {
+            color: #059669;
+        }
+
+        .regex-result.no-match {
+            color: #dc2626;
+        }
+
+    /* ── Source Fields table ── */
+    .fields-table-wrap {
+        overflow-x: auto;
+    }
+
+    .fields-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: .875rem;
+    }
+
+        .fields-table th {
+            padding: .5rem .75rem;
+            text-align: left;
+            font-size: .72rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            color: var(--text-muted,#6b7280);
+            border-bottom: 1px solid var(--border,#e5e7eb);
+            background: var(--surface-alt,#f9fafb);
+        }
+
+        .fields-table td {
+            padding: .55rem .75rem;
+            border-bottom: 1px solid var(--border,#e5e7eb);
+            vertical-align: middle;
+        }
+
+        .fields-table tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .fields-table tr:hover td {
+            background: var(--surface-alt,#f9fafb);
+        }
+
+    .field-order {
+        width: 48px;
+        color: var(--text-muted,#9ca3af);
+        font-size: .8rem;
+    }
+
+    .field-name {
+        font-weight: 500;
+    }
+
+    /* ── Inline-edit source fields table ── */
+    .inbound-layout-table td {
+        padding: .35rem .6rem;
+    }
+
+    .inbound-layout-table .form-control-sm {
+        padding: .3rem .5rem;
+        font-size: .8rem;
+        height: 30px;
+        border: 1px solid var(--border,#e5e7eb);
+        border-radius: .3rem;
+        background: var(--surface,#fff);
+        color: var(--text,#111827);
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .inbound-layout-table .form-control-sm:focus {
+        outline: none;
+        border-color: var(--primary,#2563eb);
+        box-shadow: 0 0 0 2px rgba(37,99,235,.15);
+    }
+
+    .inbound-layout-table select.form-control-sm {
+        cursor: pointer;
+    }
+
+    .sf-checkbox {
+        width: 16px;
+        height: 16px;
+        cursor: pointer;
+    }
+
+    .sf-new-row td {
+        background: var(--surface-alt,#f0f9ff) !important;
+    }
+
+    /* ── Import modal helpers ── */
+    .import-hint {
+        font-size: .875rem;
+        color: var(--text-muted,#6b7280);
+        margin: 0;
+    }
+
+    .import-error {
+        margin-top: .5rem;
+        padding: .5rem .75rem;
+        background: #fee2e2;
+        color: #991b1b;
+        border: 1px solid #fca5a5;
+        border-radius: .375rem;
+        font-size: .8125rem;
+    }
+
+    .import-checklist {
+        display: flex;
+        flex-direction: column;
+        gap: .35rem;
+    }
+
+        .import-checklist label {
+            display: flex;
+            align-items: center;
+            gap: .6rem;
+            padding: .4rem .6rem;
+            border: 1px solid var(--border,#e5e7eb);
+            border-radius: .375rem;
+            font-size: .875rem;
+            cursor: pointer;
+            transition: background .1s;
+        }
+
+            .import-checklist label:hover {
+                background: var(--surface-alt,#f9fafb);
+            }
+
+            .import-checklist input[type=checkbox] {
+                flex-shrink: 0;
+                width: 15px;
+                height: 15px;
+                accent-color: var(--accent,#2563eb);
+            }
+
+    /* Email rows */
+    .email-row {
+        display: flex;
+        gap: .5rem;
+        align-items: center;
+        margin-bottom: .4rem;
+    }
+
+        .email-row .form-control {
+            flex: 1;
+        }
+
+    /* Dark mode token overrides */
+    @@media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+            --sidebar-bg: #1f2937;
+            --sidebar-hover: #374151;
+            --sidebar-selected: #1e3a5f;
+            --rule-bg: #1f2937;
+            --modal-bg: #1f2937;
+            --input-bg: #111827;
+            --section-bg: #111827;
+            --border: #374151;
+            --text: #f9fafb;
+            --text-muted: #9ca3af;
+            --accent: #60a5fa;
+            --accent-dark: #3b82f6;
+            --surface-hover: #374151;
+        }
+    }
+
+    :root[data-theme="dark"] {
+        --sidebar-bg: #1f2937;
+        --sidebar-hover: #374151;
+        --sidebar-selected: #1e3a5f;
+        --rule-bg: #1f2937;
+        --modal-bg: #1f2937;
+        --input-bg: #111827;
+        --section-bg: #111827;
+        --border: #374151;
+        --text: #f9fafb;
+        --text-muted: #9ca3af;
+        --accent: #60a5fa;
+        --accent-dark: #3b82f6;
+        --surface-hover: #374151;
+    }
+
+    /* ── Source-field chips in rule modals ───────────────────────────────── */
+    .field-chips-label { font-size: .72rem; color: var(--text-muted, #6b7280); margin-bottom: 3px; }
+    .field-chips       { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+    .field-chip        { padding: 2px 10px; border-radius: 999px;
+                         border: 1px solid var(--accent, #3b82f6);
+                         background: transparent; color: var(--accent, #3b82f6);
+                         font-size: .78rem; cursor: pointer; line-height: 1.6;
+                         transition: background .12s, color .12s; white-space: nowrap; }
+    .field-chip:hover  { background: var(--accent, #3b82f6); color: #fff; }
+</style>
+
+@* ══════════════════════════════════════════════════════════════════════════
+   JAVASCRIPT
+   ══════════════════════════════════════════════════════════════════════════ *@
+<script>
+    // ── Edit rule button (data-* avoids all quoting issues) ──────────────────
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('.edit-rule-btn');
+        if (!btn) return;
+        var configJson = {};
+        try { configJson = JSON.parse(btn.dataset.ruleConfig || '{}'); } catch (ex) { configJson = {}; }
+        openEditRuleModal(
+            btn.dataset.ruleId,
+            btn.dataset.ruleName,
+            btn.dataset.description,
+            btn.dataset.ruleType,
+            configJson
+        );
+    });
+
+    // ── Tabs ──────────────────────────────────────────────────────────────────
+    document.querySelectorAll('#pkg-tabs .tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('#pkg-tabs .tab').forEach(t => t.classList.remove('is-active'));
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            document.getElementById('tab-' + btn.dataset.tab).classList.add('is-active');
+        });
+    });
+
+    // ── Modal helpers ─────────────────────────────────────────────────────────
+    function openModal(id)  { document.getElementById(id).hidden = false; }
+    function closeModal(id) { document.getElementById(id).hidden = true; }
+
+    document.querySelectorAll('.modal-overlay').forEach(el => {
+        el.addEventListener('click', e => { if (e.target === el) el.hidden = true; });
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') document.querySelectorAll('.modal-overlay:not([hidden])').forEach(m => m.hidden = true);
+    });
+
+    // ── Open Add Rule modal ───────────────────────────────────────────────────
+    function openAddRuleModal() {
+        // reset form — skip hidden inputs so the antiforgery token and ClientId/PackageId are preserved
+        document.querySelectorAll('#modal-add-rule input:not([type="hidden"]), #modal-add-rule select, #modal-add-rule textarea').forEach(el => {
+            if (el.type === 'checkbox') el.checked = false;
+            else el.value = el.type === 'select-one' ? el.options[0].value : '';
+        });
+        syncRuleType('add', 'required');
+        openModal('modal-add-rule');
+    }
+
+    // ── Open Edit Rule modal ──────────────────────────────────────────────────
+    function openEditRuleModal(ruleId, ruleName, description, ruleType, configJson) {
+        document.getElementById('edit-RuleId').value       = ruleId;
+        document.getElementById('edit-RuleName').value     = ruleName;
+        document.getElementById('edit-Description').value  = description;
+        document.getElementById('edit-RuleType').value     = ruleType;
+
+        // Reset all edit config fields
+        ['edit-TargetField-required','edit-TargetField-no_duplicate','edit-TargetField-regex',
+         'edit-TargetField-formula','edit-TargetField-range','edit-TargetField-date_format',
+         'edit-pattern-input','edit-Expression','edit-Tolerance','edit-MinValue','edit-MaxValue',
+         'edit-DateFormat','edit-CustomMessage'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+
+        // configJson is already a parsed object (from data-* event listener)
+        var cfg = (configJson && typeof configJson === 'object') ? configJson : {};
+        var setField = function (id, key) {
+            var el = document.getElementById(id);
+            if (el && cfg[key] !== undefined) el.value = cfg[key];
+        };
+
+        switch (ruleType) {
+            case 'required':
+            case 'no_duplicate':
+                setField('edit-TargetField-' + ruleType, 'field');
+                break;
+            case 'regex':
+                setField('edit-TargetField-regex', 'field');
+                setField('edit-pattern-input', 'pattern');
+                break;
+            case 'formula':
+                setField('edit-TargetField-formula', 'fields');
+                setField('edit-Expression', 'expression');
+                setField('edit-Tolerance', 'tolerance');
+                break;
+            case 'range':
+                setField('edit-TargetField-range', 'field');
+                setField('edit-MinValue', 'min');
+                setField('edit-MaxValue', 'max');
+                break;
+            case 'date_format':
+                setField('edit-TargetField-date_format', 'field');
+                setField('edit-DateFormat', 'format');
+                break;
+            case 'conditional_required':
+                setField('edit-TargetField-conditional_required', 'field');
+                setField('edit-ConditionField', 'condition_field');
+                setField('edit-ConditionValue', 'condition_value');
+                break;
+            case 'allowed_values':
+                setField('edit-TargetField-allowed_values', 'field');
+                setField('edit-AllowedValues', 'values');
+                break;
+        }
+        if (cfg.message) {
+            const cm = document.getElementById('edit-CustomMessage');
+            if (cm) cm.value = cfg.message;
+        }
+
+        syncRuleType('edit', ruleType);
+        openModal('modal-edit-rule');
+    }
+
+    // ── Show/hide config sections by rule type ────────────────────────────────
+    const RULE_TYPES = ['required','no_duplicate','conditional_required','allowed_values','regex','formula','range','date_format'];
+
+    function syncRuleType(prefix, selectedType) {
+        RULE_TYPES.forEach(t => {
+            const sec = document.getElementById(prefix + '-section-' + t);
+            if (sec) sec.classList.toggle('hidden', t !== selectedType);
+        });
+        // Show regex preview panel when type is regex
+        const rp = document.getElementById(prefix + '-regex-preview');
+        if (rp) rp.hidden = selectedType !== 'regex';
+    }
+
+    // ── Regex tester ─────────────────────────────────────────────────────────
+    function previewRegex(prefix) {
+        const patEl  = document.getElementById(prefix + '-pattern-input');
+        const testEl = document.getElementById(prefix + '-regex-test');
+        const resEl  = document.getElementById(prefix + '-regex-result');
+        const preEl  = document.getElementById(prefix + '-regex-preview');
+
+        if (!patEl || !resEl) return;
+        const pat = patEl.value.trim();
+        if (!pat) { if (preEl) preEl.hidden = true; return; }
+        if (preEl) preEl.hidden = false;
+
+        if (!testEl || !testEl.value) { resEl.textContent = ''; return; }
+        try {
+            const re = new RegExp(pat);
+            const ok = re.test(testEl.value);
+            resEl.textContent = ok ? '✓ Match' : '✗ No match';
+            resEl.className   = 'regex-result ' + (ok ? 'match' : 'no-match');
+        } catch (e) {
+            resEl.textContent = 'Invalid pattern';
+            resEl.className   = 'regex-result no-match';
+        }
+    }
+
+    // ── Source-field chips: inject clickable chips above each TargetField input ─
+    (function () {
+        if (!window._sourceFields || !window._sourceFields.length) return;
+        // Sections where the target is comma-separated (multi-value)
+        const MULTI = new Set(['required', 'formula']);
+        document.querySelectorAll(
+            '#modal-add-rule .config-section, #modal-edit-rule .config-section'
+        ).forEach(function (sec) {
+            var input = sec.querySelector('input[name="TargetField"]');
+            if (!input) return;
+            // Derive section type from id: "add-section-required" → "required"
+            var type    = sec.id.replace(/^(add|edit)-section-/, '');
+            var isMulti = MULTI.has(type);
+            // Wire up browser datalist autocomplete
+            input.setAttribute('list', 'source-fields-list');
+            // Build label
+            var label = document.createElement('div');
+            label.className   = 'field-chips-label';
+            label.textContent = 'Source fields:';
+            // Build chip row
+            var wrap = document.createElement('div');
+            wrap.className = 'field-chips';
+            window._sourceFields.forEach(function (name) {
+                var btn = document.createElement('button');
+                btn.type      = 'button';
+                btn.className = 'field-chip';
+                btn.textContent = name;
+                btn.addEventListener('click', function () {
+                    if (isMulti) {
+                        var v = input.value.trim();
+                        input.value = v ? v + ', ' + name : name;
+                    } else {
+                        input.value = name;
+                    }
+                    input.focus();
+                });
+                wrap.appendChild(btn);
+            });
+            input.parentElement.insertBefore(label, input);
+            input.parentElement.insertBefore(wrap,  input);
+        });
+    })();
+
+    // ── Disable hidden config-section inputs before form submit ──────────────
+    // Prevents duplicate name="TargetField" values from hidden sections being
+    // sent alongside the visible section's value (ASP.NET Core joins them with
+    // commas when multiple form fields share a name).
+    ['modal-add-rule', 'modal-edit-rule'].forEach(function (modalId) {
+        var form = document.querySelector('#' + modalId + ' form');
+        if (!form) return;
+        form.addEventListener('submit', function () {
+            form.querySelectorAll('.config-section').forEach(function (sec) {
+                if (window.getComputedStyle(sec).display === 'none') {
+                    sec.querySelectorAll('input, select, textarea').forEach(function (el) {
+                        el.disabled = true;
+                    });
+                }
+            });
+        });
+    });
+
+    // ── Source Fields: set DataType dropdowns from data-val (Razor selected attr is unreliable) ──
+    document.querySelectorAll('select.sf-datatype-select[data-val]').forEach(function (sel) {
+        var v = sel.getAttribute('data-val');
+        if (v) sel.value = v;
+    });
+
+    // ── Source Fields: submit the Save-All form from toolbar button ───────────
+    function sfSubmitForm() {
+        var form = document.getElementById('sf-save-all-form');
+        if (!form) return;
+        // requestSubmit fires HTML5 validation; fall back to submit() for older browsers
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+        } else {
+            form.submit();
+        }
+    }
+
+    // ── Source Fields: Inline-edit table ─────────────────────────────────────
+    (function () {
+        var tbody = document.getElementById('sf-tbody');
+        if (!tbody) return;
+
+        function rowCount() { return tbody.querySelectorAll('tr.sf-row').length; }
+
+        function reindex() {
+            var rows = tbody.querySelectorAll('tr.sf-row');
+            rows.forEach(function (tr, i) {
+                // Update visual row number
+                var numCell = tr.querySelector('.sf-row-num');
+                if (numCell) numCell.textContent = i + 1;
+                // Rename all inputs/selects in this row
+                tr.querySelectorAll('input, select').forEach(function (el) {
+                    if (el.name) {
+                        el.name = el.name.replace(/Rows\[\d+\]/, 'Rows[' + i + ']');
+                    }
+                });
+            });
+        }
+
+        // "Add Row" button — appended a blank new row
+        window.sfAddRow = function () {
+            var idx    = rowCount();
+            var emptyHint = document.getElementById('sf-empty-hint');
+            if (emptyHint) emptyHint.hidden = true;
+
+            var tr = document.createElement('tr');
+            tr.className = 'sf-row sf-new-row';
+            tr.dataset.row = idx;
+            tr.innerHTML = [
+                '<td class="sf-row-num" style="text-align:center;color:var(--text-muted,#6b7280);font-size:.8rem;">' + (idx + 1) + '</td>',
+                '<td>',
+                '  <input type="hidden" name="Rows[' + idx + '].FieldId" value="0" />',
+                '  <input type="hidden" name="Rows[' + idx + '].SortOrder" value="' + ((idx + 1) * 10) + '" />',
+                '  <input type="text" name="Rows[' + idx + '].FieldName"',
+                '         class="form-control form-control-sm" placeholder="e.g. MemberID" required maxlength="200" />',
+                '</td>',
+                '<td>',
+                '  <select name="Rows[' + idx + '].DataType" class="form-control form-control-sm">',
+                '    <option value="String">String</option>',
+                '    <option value="Number">Number</option>',
+                '    <option value="Date">Date</option>',
+                '    <option value="Boolean">Boolean</option>',
+                '  </select>',
+                '</td>',
+                '<td style="text-align:center;">',
+                '  <input type="checkbox" name="Rows[' + idx + '].IsRequired" value="true" class="sf-checkbox" />',
+                '</td>',
+                '<td>',
+                '  <input type="number" name="Rows[' + idx + '].MaxLength"',
+                '         class="form-control form-control-sm" min="1" max="99999" placeholder="—" />',
+                '</td>',
+                '<td>',
+                '  <input type="text" name="Rows[' + idx + '].FormatPattern"',
+                '         class="form-control form-control-sm" placeholder="e.g. MM/DD/YYYY" maxlength="200" />',
+                '</td>',
+                '<td style="text-align:center;">',
+                '  <button type="button" class="btn-icon icon-danger sf-remove-row-btn" title="Remove row">',
+                '    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+                '  </button>',
+                '</td>',
+            ].join('');
+            tbody.appendChild(tr);
+            tr.querySelector('input[type=text]').focus();
+        };
+
+        // Remove a new (unsaved) row from DOM
+        tbody.addEventListener('click', function (e) {
+            var btn = e.target.closest('.sf-remove-row-btn');
+            if (!btn) return;
+            var tr = btn.closest('tr.sf-row');
+            if (tr) {
+                tr.remove();
+                reindex();
+            }
+        });
+    }());
+
+    // ── Import from Excel ─────────────────────────────────────────────────────
+    // Source field names saved in DB (used for column-match validation)
+    var _sfSavedNames = @Html.Raw(
+        System.Text.Json.JsonSerializer.Serialize(
+            (Model.SourceFields ?? new List<CDIM.Web.Models.ViewModels.SourceFieldDto>())
+                .Select(f => f.FieldName).ToList()
+        )
+    );
+
+    function closeImportModal() {
+        closeModal('modal-import-fields');
+        resetImportStep();
+    }
+
+    function resetImportStep() {
+        document.getElementById('import-step-pick').hidden    = false;
+        document.getElementById('import-step-preview').hidden = true;
+        document.getElementById('excel-file-input').value    = '';
+        document.getElementById('import-parse-error').hidden = true;
+        document.getElementById('import-mismatch-error').hidden = true;
+        document.getElementById('import-mismatch-detail').innerHTML = '';
+        document.getElementById('import-fields-list').innerHTML = '';
+        document.getElementById('import-hidden-fields').innerHTML = '';
+    }
+
+    function setAllImportChecks(state) {
+        document.querySelectorAll('#import-fields-list input[type=checkbox]').forEach(cb => cb.checked = state);
+    }
+
+    function handleExcelFile(input) {
+        var file = input.files[0];
+        if (!file) return;
+        var errEl = document.getElementById('import-parse-error');
+        errEl.hidden = true;
+
+        var ext = file.name.split('.').pop().toLowerCase();
+
+        if (ext === 'csv') {
+            var reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    var firstLine = e.target.result.split(/\r?\n/)[0];
+                    var headers = firstLine.split(',').map(h => h.trim().replace(/^"|"$/g, '').trim()).filter(h => h);
+                    if (!headers.length) throw new Error('No columns found in first row.');
+                    showImportPreview(headers);
+                } catch (ex) {
+                    errEl.textContent = 'Could not read file: ' + ex.message;
+                    errEl.hidden = false;
+                }
+            };
+            reader.readAsText(file);
+        } else {
+            // Use SheetJS (loaded lazily)
+            loadSheetJs(function () {
+                var reader = new FileReader();
+                reader.onload = function (e) {
+                    try {
+                        var data     = new Uint8Array(e.target.result);
+                        var workbook = XLSX.read(data, { type: 'array' });
+                        var sheet    = workbook.Sheets[workbook.SheetNames[0]];
+                        var rows     = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                        if (!rows || !rows.length || !rows[0].length) throw new Error('No header row found in the first sheet.');
+                        var headers = rows[0].map(h => String(h).trim()).filter(h => h);
+                        if (!headers.length) throw new Error('First row is empty.');
+                        showImportPreview(headers);
+                    } catch (ex) {
+                        errEl.textContent = 'Could not read file: ' + ex.message;
+                        errEl.hidden = false;
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+    }
+
+    var _xlsxLoaded = false;
+    function loadSheetJs(cb) {
+        if (_xlsxLoaded) { cb(); return; }
+        var s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+        s.onload = function () { _xlsxLoaded = true; cb(); };
+        s.onerror = function () {
+            var e = document.getElementById('import-parse-error');
+            e.textContent = 'Could not load Excel parser. Please check your connection.';
+            e.hidden = false;
+        };
+        document.head.appendChild(s);
+    }
+
+    function showImportPreview(headers) {
+        document.getElementById('import-col-count').textContent = headers.length;
+
+        // ── Column mismatch check ──────────────────────────────────────────
+        var mismatchEl = document.getElementById('import-mismatch-error');
+        var detailEl   = document.getElementById('import-mismatch-detail');
+        mismatchEl.hidden = true;
+        detailEl.innerHTML = '';
+
+        if (_sfSavedNames && _sfSavedNames.length > 0) {
+            // Case-insensitive comparison
+            var savedLower   = _sfSavedNames.map(function(n){ return n.trim().toLowerCase(); });
+            var headersLower = headers.map(function(h){ return h.trim().toLowerCase(); });
+
+            var missing  = _sfSavedNames.filter(function(n){ return savedLower.indexOf(n.trim().toLowerCase()) !== -1 && headersLower.indexOf(n.trim().toLowerCase()) === -1; });
+            var extra    = headers.filter(function(h){ return headersLower.indexOf(h.trim().toLowerCase()) !== -1 && savedLower.indexOf(h.trim().toLowerCase()) === -1; });
+
+            var lines = [];
+            if (missing.length) lines.push('<b>Missing from file</b> (in source fields but not in Excel): <span style="color:#b91c1c;">' + missing.map(escHtml).join(', ') + '</span>');
+            if (extra.length)   lines.push('<b>Extra in file</b> (in Excel but not in source fields): <span style="color:#92400e;">' + extra.map(escHtml).join(', ') + '</span>');
+
+            if (lines.length) {
+                detailEl.innerHTML = lines.join('<br/>');
+                mismatchEl.hidden = false;
+            }
+        }
+
+        // ── Render checklist (highlight unmatched columns) ─────────────────
+        var list = document.getElementById('import-fields-list');
+        list.innerHTML = '';
+        var savedLowerSet = (_sfSavedNames || []).map(function(n){ return n.trim().toLowerCase(); });
+        headers.forEach(function (h) {
+            var matched = savedLowerSet.length === 0 || savedLowerSet.indexOf(h.trim().toLowerCase()) !== -1;
+            var label = document.createElement('label');
+            label.style.cssText = matched ? '' : 'color:#b45309;';
+            label.innerHTML = '<input type="checkbox" ' + (matched ? 'checked' : '') + ' data-field="' + escHtml(h) + '" />'
+                            + '<span>' + escHtml(h) + (matched ? '' : ' <em style="font-size:.8em;opacity:.8;">(not in source fields)</em>') + '</span>';
+            list.appendChild(label);
+        });
+
+        // Update hidden fields on form submit
+        document.getElementById('import-fields-form').addEventListener('submit', buildImportHiddenFields, { once: false });
+        document.getElementById('import-step-pick').hidden    = true;
+        document.getElementById('import-step-preview').hidden = false;
+    }
+
+    function buildImportHiddenFields(e) {
+        var container = document.getElementById('import-hidden-fields');
+        container.innerHTML = '';
+        var checked = document.querySelectorAll('#import-fields-list input[type=checkbox]:checked');
+        if (!checked.length) {
+            e.preventDefault();
+            alert('Please select at least one field.');
+            return;
+        }
+        checked.forEach(function (cb, i) {
+            var inp = document.createElement('input');
+            inp.type  = 'hidden';
+            inp.name  = 'FieldNames[' + i + ']';
+            inp.value = cb.dataset.field;
+            container.appendChild(inp);
+        });
+    }
+
+    function escHtml(str) {
+        return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // ── Notification email rows ───────────────────────────────────────────────
+    let emailIdx = @(cfg?.NotifyEmails.Count ?? 0);
+    function addEmailRow() {
+        const list = document.getElementById('email-list');
+        const row  = document.createElement('div');
+        row.className = 'email-row';
+        row.innerHTML = `<input name="SelectedConfig.NotifyEmails[${emailIdx}]" type="email" class="form-control" />`
+            + `<button type="button" class="btn btn-ghost btn-xs btn-danger-ghost" onclick="this.parentElement.remove()">×</button>`;
+        list.appendChild(row);
+        emailIdx++;
+    }
+</script>
+
+@functions {
+    private static string RuleTypeLabel(string t) => t switch
+    {
+        "required" => "Required",
+        "no_duplicate" => "No Dupe",
+        "regex" => "Regex",
+        "formula" => "Formula",
+        "range" => "Range",
+        "date_format" => "Date Format",
+        _ => t,
+    };
+}

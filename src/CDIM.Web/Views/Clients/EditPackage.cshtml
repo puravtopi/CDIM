@@ -1,0 +1,127 @@
+@model EditPackageViewModel
+@{ ViewData["Title"] = "Edit Package"; }
+
+<div class="form-page">
+    <div class="form-header">
+        <a asp-action="Packages" asp-route-clientId="@Model.ClientId" class="back-link">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            Back to Packages — @Model.ClientName
+        </a>
+        <h1 class="form-title">Edit Package</h1>
+        <p class="form-sub">Update package name and SFTP paths. To change the default, use the Packages screen.</p>
+    </div>
+
+    <form asp-action="EditPackage" method="post" class="client-form">
+        @Html.AntiForgeryToken()
+        <input asp-for="ClientPackageId" type="hidden" />
+        <input asp-for="ClientId" type="hidden" />
+        <input asp-for="ClientName" type="hidden" />
+
+        <div class="form-card">
+            <h2 class="section-heading">Package Details</h2>
+            <div class="form-row single">
+                <div class="form-group">
+                    <label asp-for="PackageName" class="form-label"></label>
+                    <input asp-for="PackageName" class="form-control" autocomplete="off" />
+                    <span asp-validation-for="PackageName" class="field-error"></span>
+                    <p class="field-hint">Unique identifier used in file processing pipelines.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-card">
+            <h2 class="section-heading">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:.3rem">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                </svg>
+                SFTP Configuration
+            </h2>
+            <p class="section-hint">Absolute paths on the SFTP server where files are picked up and delivered for this package.</p>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label asp-for="SftpInboundPath" class="form-label"></label>
+                    <div class="path-input-wrap">
+                        <span class="path-prefix">/</span>
+                        <input asp-for="SftpInboundPath" class="form-control path-input" autocomplete="off" />
+                    </div>
+                    <span asp-validation-for="SftpInboundPath" class="field-error"></span>
+                    <p class="field-hint">Incoming census files are read from this path.</p>
+                </div>
+                <div class="form-group">
+                    <label asp-for="SftpOutboundPath" class="form-label"></label>
+                    <div class="path-input-wrap">
+                        <span class="path-prefix">/</span>
+                        <input asp-for="SftpOutboundPath" class="form-control path-input" autocomplete="off" />
+                    </div>
+                    <span asp-validation-for="SftpOutboundPath" class="field-error"></span>
+                    <p class="field-hint">Processed files are written back to this path.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-card">
+            <h2 class="section-heading">Package Status</h2>
+            <div class="form-group toggle-group">
+                <label class="toggle-label">
+                    <input asp-for="IsActive" type="checkbox" class="toggle-input" />
+                    <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                    <span class="toggle-text">Package is active</span>
+                </label>
+                <p class="field-hint">Inactive packages are hidden from file processing screens. All their data is preserved.</p>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <a asp-action="Packages" asp-route-clientId="@Model.ClientId" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}
+
+<style>
+.form-page      { max-width:860px; }
+.form-header    { margin-bottom:1.5rem; }
+.back-link      { display:inline-flex; align-items:center; gap:.35rem; color:var(--primary,#003049); font-size:.875rem; text-decoration:none; margin-bottom:.75rem; }
+.back-link:hover{ text-decoration:underline; }
+.form-title     { font-size:1.35rem; font-weight:700; margin:0 0 .2rem; }
+.form-sub       { color:var(--text-muted,#6b7280); font-size:.875rem; margin:0; }
+
+.form-card      { background:var(--surface,#fff); border:1px solid var(--border,#e5e7eb); border-radius:.6rem; padding:1.5rem; margin-bottom:1.25rem; }
+.section-heading{ display:flex; align-items:center; font-size:.8rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--text-muted,#6b7280); margin:0 0 .4rem; }
+.section-hint   { font-size:.8rem; color:var(--text-muted,#6b7280); margin:0 0 1rem; }
+
+.form-row        { display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; }
+.form-row.single { grid-template-columns:1fr; max-width:420px; }
+@@media(max-width:600px){ .form-row { grid-template-columns:1fr; } }
+.form-group     { display:flex; flex-direction:column; gap:.35rem; }
+.form-label     { font-size:.8rem; font-weight:600; color:var(--text,#111); }
+.form-control   { padding:.5rem .75rem; border:1px solid var(--border,#e5e7eb); border-radius:.4rem; font-size:.875rem; background:var(--surface,#fff); color:var(--text,#111); width:100%; box-sizing:border-box; }
+.form-control:focus { outline:none; border-color:var(--primary,#003049); box-shadow:0 0 0 2px rgba(0,48,73,.1); }
+.field-error    { color:#dc2626; font-size:.75rem; }
+.field-hint     { color:var(--text-muted,#6b7280); font-size:.75rem; margin:0; }
+
+.path-input-wrap{ display:flex; align-items:center; border:1px solid var(--border,#e5e7eb); border-radius:.4rem; overflow:hidden; background:var(--surface,#fff); }
+.path-prefix    { padding:.5rem .6rem; font-size:.875rem; font-family:ui-monospace,monospace; color:var(--text-muted,#6b7280); background:var(--surface-alt,#f9fafb); border-right:1px solid var(--border,#e5e7eb); flex-shrink:0; }
+.path-input     { border:none !important; border-radius:0 !important; font-family:ui-monospace,monospace; }
+.path-input:focus { box-shadow:none !important; }
+.path-input-wrap:focus-within { outline:2px solid var(--primary,#003049); outline-offset:-1px; }
+
+.toggle-group   { margin-top:.25rem; }
+.toggle-label   { display:inline-flex; align-items:center; gap:.75rem; cursor:pointer; user-select:none; }
+.toggle-input   { position:absolute; opacity:0; width:0; height:0; }
+.toggle-track   { width:2.5rem; height:1.4rem; background:#d1d5db; border-radius:9999px; position:relative; transition:background .2s; flex-shrink:0; }
+.toggle-input:checked ~ .toggle-track { background:var(--primary,#003049); }
+.toggle-thumb   { position:absolute; top:.15rem; left:.15rem; width:1.1rem; height:1.1rem; background:#fff; border-radius:50%; transition:transform .2s; }
+.toggle-input:checked ~ .toggle-track .toggle-thumb { transform:translateX(1.1rem); }
+.toggle-text    { font-size:.875rem; font-weight:600; color:var(--text,#111); }
+
+.form-actions   { display:flex; gap:.75rem; justify-content:flex-end; }
+.btn-secondary  { background:var(--surface,#fff); border:1px solid var(--border,#e5e7eb); color:var(--text,#111); }
+</style>

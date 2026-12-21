@@ -1,0 +1,225 @@
+@model CDIM.Web.Models.ViewModels.SourceColumnsIndexViewModel
+
+<style>
+/* ── Source Columns Table ──────────────────────────────── */
+    /* ── Data table ── */
+    .sc-table-wrap {
+        overflow-x: auto;
+    }
+
+    .sc-data-table {
+        width: 100%;
+        border-collapse: collapse;
+        background-color: var(--panel);
+    }
+
+        .sc-data-table th {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            color: var(--text-muted);
+            padding: 10px 16px;
+            background: var(--bg);
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+        }
+
+        .sc-data-table td {
+            padding: 13px 16px;
+            font-size: 13px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+
+        .sc-data-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .sc-data-table tbody tr:hover td {
+            background: var(--bg);
+        }
+
+        .sc-data-table tbody tr.row-inactive td {
+            opacity: .55;
+        }
+
+/* Row number badge */
+.sc-row-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 22px; height: 22px; padding: 0 5px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 5px; font-size: 11px; font-weight: 700; color: var(--text-muted);
+}
+
+/* Drag handle */
+.sc-drag { color: var(--text-muted); cursor: grab; font-size: 14px; letter-spacing: -1px; user-select: none; opacity: .4; }
+.sc-drag:hover { opacity: 1; }
+
+/* Column name — clickable */
+.sc-col-link {
+    font-weight: 600; color: var(--text); cursor: pointer;
+    background: none; border: none; padding: 0; font-size: 13px; text-align: left;
+}
+.sc-col-link:hover { color: var(--primary, #2563eb); text-decoration: underline; }
+
+/* Variable monospace tag */
+.sc-var {
+    font-family: monospace; font-size: 11px; padding: 2px 7px;
+    background: #eff6ff; border: 1px solid #bfdbfe;
+    border-radius: 5px; color: #1d4ed8; white-space: nowrap;
+}
+
+/* Type badge */
+.sc-type-badge {
+    display: inline-block; padding: 3px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+.sc-type-badge.type-text    { background: #eff6ff; color: #1d4ed8; }
+.sc-type-badge.type-date    { background: #f0fdf4; color: #15803d; }
+.sc-type-badge.type-number  { background: #fdf4ff; color: #7c3aed; }
+.sc-type-badge.type-decimal { background: #fdf4ff; color: #7c3aed; }
+.sc-type-badge.type-boolean { background: #fff7ed; color: #c2410c; }
+.sc-type-badge.type-other   { background: var(--bg); border: 1px solid var(--border); color: var(--text-muted); }
+
+/* Required toggle (display-only) */
+.sc-toggle-track {
+    display: inline-block; width: 34px; height: 19px; border-radius: 10px;
+    background: var(--border); position: relative; vertical-align: middle;
+}
+.sc-toggle-track.on { background: #2563eb; }
+.sc-toggle-knob {
+    position: absolute; top: 2.5px; left: 2.5px;
+    width: 14px; height: 14px; border-radius: 50%; background: white;
+    box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .15s;
+}
+.sc-toggle-track.on .sc-toggle-knob { left: 17.5px; }
+
+/* Muted dash */
+.sc-dash { color: var(--text-muted); opacity: .4; }
+
+/* Action buttons */
+.sc-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+
+.sc-btn-edit {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 5px 11px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    background: #2563eb; color: #fff; border: none; cursor: pointer;
+    line-height: 1; transition: background .15s;
+}
+.sc-btn-edit:hover { background: #1d4ed8; }
+
+.sc-btn-delete {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 5px 11px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    background: transparent; color: #dc2626;
+    border: 1px solid #fca5a5; cursor: pointer;
+    line-height: 1; transition: all .15s;
+}
+.sc-btn-delete:hover { background: #dc2626; color: #fff; border-color: #dc2626; }
+
+/* Empty state */
+.sc-empty {
+    padding: 56px 24px; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.sc-empty-icon { font-size: 36px; opacity: .35; }
+.sc-empty-msg  { font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+.sc-empty-msg strong { color: var(--text); }
+</style>
+
+@if (!Model.Fields.Any())
+{
+    <div class="sc-empty">
+        <div class="sc-empty-icon">📋</div>
+        <div class="sc-empty-msg">
+            No source columns defined yet.<br>
+            Use the <strong>Add Column</strong> form below to get started.
+        </div>
+    </div>
+}
+else
+{
+    <table class="sc-data-table">
+        <thead>
+            <tr>
+                <th style="width:28px"></th>
+                <th style="width:36px">#</th>
+                <th>Column In File</th>
+                <th>Variable</th>
+                <th>Type</th>
+                <th style="text-align:center;width:80px">Required</th>
+                <th style="width:76px">Max Len</th>
+                <th>Format / Pattern</th>
+                <th style="width:130px; text-align:right">Actions</th>
+            </tr>
+        </thead>
+        <tbody id="sc-tbody">
+            @foreach (var (f, i) in Model.Fields.Select((f, i) => (f, i)))
+            {
+                var typeClass = f.DataType.ToLower() switch {
+                    "string" or "text" => "type-text",
+                    "date"             => "type-date",
+                    "number"           => "type-number",
+                    "decimal"          => "type-decimal",
+                    "boolean"          => "type-boolean",
+                    _                  => "type-other"
+                };
+                var typeLabel = f.DataType switch {
+                    "String"  => "Text",
+                    "Number"  => "Num",
+                    _         => f.DataType
+                };
+                <tr data-fieldid="@f.FieldId"
+                    data-fieldname="@f.FieldName"
+                    data-datatype="@f.DataType"
+                    data-maxlength="@(f.MaxLength.HasValue ? f.MaxLength.ToString() : "")"
+                    data-sortorder="@f.SortOrder"
+                    data-formatpattern="@(f.FormatPattern ?? "")"
+                    data-isrequired="@f.IsRequired.ToString().ToLower()">
+                    <td><span class="sc-drag" title="Drag to reorder">⠿</span></td>
+                    <td><span class="sc-row-num">@(i + 1)</span></td>
+                    <td>
+                        <button type="button" class="sc-col-link" onclick="openEditField(@f.FieldId)">
+                            @f.FieldName
+                        </button>
+                    </td>
+                    <td><span class="sc-var">@f.VariableName</span></td>
+                    <td><span class="sc-type-badge @typeClass">@typeLabel</span></td>
+                    <td style="text-align:center">
+                        <span class="sc-toggle-track @(f.IsRequired ? "on" : "")">
+                            <span class="sc-toggle-knob"></span>
+                        </span>
+                    </td>
+                    <td style="font-size:12px; color:var(--text-muted)">
+                        @if (f.MaxLength.HasValue)
+                        {
+                            @f.MaxLength.ToString()
+                        }
+                        else
+                        {
+                            <span class="sc-dash">—</span>
+                        }
+                    </td>
+                    <td style="font-size:12px; color:var(--text-muted); max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap" title="@f.FormatPattern">
+                        @if (string.IsNullOrEmpty(f.FormatPattern))
+                        {
+                            <span class="sc-dash">—</span>
+                        }
+                        else
+                        {
+                            @f.FormatPattern
+                        }
+                    </td>
+                    <td>
+                        <div class="sc-actions">
+                            <button type="button" class="btn-icon" onclick="openEditField(@f.FieldId)" title="Edit"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+                            <button type="button" class="btn-icon icon-danger"
+                                    onclick="deleteScColumn(@f.FieldId, this.closest('tr').dataset.fieldname)" title="Delete"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg></button>
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

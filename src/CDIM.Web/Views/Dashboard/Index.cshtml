@@ -1,0 +1,265 @@
+@using CDIM.Core.Interfaces.Services
+@model ClientDashboardData
+@{
+    ViewData["Title"] = "Dashboard";
+
+    string Pct(double p) => p <= 0 ? "0%" : p >= 99.95 ? "100%" : p < 0.1 ? "<0.1%" : p.ToString("0.0") + "%";
+    double Ratio(int n, int d) => d > 0 ? (double)n / d * 100 : 0;
+
+    var oldest = Model.Rows.Where(r => r.Bucket == "awaiting").OrderBy(r => r.ReceivedAt).FirstOrDefault();
+    int trendPct = Model.TotalPrev > 0 ? (int)Math.Round((Model.Total - Model.TotalPrev) * 100.0 / Model.TotalPrev) : 0;
+    int successRate = Model.Total > 0 ? (int)Math.Round(Model.Completed * 100.0 / Model.Total) : 0;
+
+    const string CritSvg = "<svg class=\"ic\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"7.5\" fill=\"var(--danger)\"/><path d=\"M8 4v5\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle cx=\"8\" cy=\"11.6\" r=\"1.1\" fill=\"#fff\"/></svg>";
+    const string WarnSvg = "<svg class=\"ic\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 1.2 15.2 14.3H.8z\" fill=\"var(--warn)\" stroke=\"var(--warn)\" stroke-linejoin=\"round\"/><path d=\"M8 6v4\" stroke=\"#fff\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><circle cx=\"8\" cy=\"12\" r=\".95\" fill=\"#fff\"/></svg>";
+}
+
+<div class="content-header">
+    <div>
+        <label class="dash-client-label" for="clientPicker">Client</label>
+        <select id="clientPicker" class="client-picker">
+            @foreach (var c in Model.Clients)
+            {
+                <option value="@c.ClientId" selected="@(c.ClientId == Model.ClientId)">@c.Name</option>
+            }
+        </select>
+        <p class="sub">Activity Overview · counts below are for the selected client · last 30 days · as of @Model.AsOf.ToString("MMM d, yyyy h:mm tt")</p>
+    </div>
+    <div class="header-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="dashExport">⬇ Export</button>
+        <a asp-controller="FileProcessing" asp-action="Index" class="btn btn-primary btn-sm">⬆ Manual Pickup</a>
+    </div>
+</div>
+
+@if (Model.Clients.Count == 0)
+{
+    <div class="alert info">No active clients yet.</div>
+}
+else
+{
+    <div class="stat-grid">
+        <div class="stat-card">
+            <span class="stat-label">Total Files Processed</span>
+            <span class="stat-value">@Model.Total.ToString("N0")</span>
+            @if (Model.TotalPrev > 0)
+            {
+                <span class="stat-delta @(trendPct >= 0 ? "up" : "warn")">@(trendPct >= 0 ? "↑" : "↓") @Math.Abs(trendPct)% vs last month</span>
+            }
+            else
+            {
+                <span class="stat-note">Last 30 days</span>
+            }
+        </div>
+        <div class="stat-card is-success">
+            <span class="stat-label">Completed Successfully</span>
+            <span class="stat-value">@Model.Completed.ToString("N0")</span>
+            <span class="stat-delta up">@successRate% success rate</span>
+        </div>
+        <div class="stat-card is-pending">
+            <span class="stat-label">Awaiting Approval</span>
+            <span class="stat-value">@Model.Awaiting.ToString("N0")</span>
+            <span class="stat-note">@(Model.Awaiting > 0 ? "Held for critical errors" : "Nothing held")</span>
+        </div>
+        <div class="stat-card is-danger">
+            <span class="stat-label">Failed / Rejected</span>
+            <span class="stat-value">@((Model.Failed + Model.Rejected).ToString("N0"))</span>
+            <span class="stat-note">@Model.Failed failed · @Model.Rejected rejected</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Active Packages</span>
+            <span class="stat-value">@Model.ActivePackages.Count</span>
+            <span class="stat-note">@(Model.ActivePackages.Count > 0 ? string.Join(" · ", Model.ActivePackages) : "None")</span>
+        </div>
+    </div>
+
+    @if (Model.Awaiting > 0 && oldest != null)
+    {
+        var hrs = Math.Max(0, (int)(Model.AsOf - oldest.ReceivedAt).TotalHours);
+        <div class="alert warning">
+            <span>⚠</span>
+            <div>
+                <strong>@Model.Awaiting @Model.ClientName @(Model.Awaiting == 1 ? "file is" : "files are") held pending Process Manager approval.</strong>
+                <div>@(Model.Awaiting > 1 ? "Oldest: " : "")@oldest.ActivityId (@oldest.PackageName, received @oldest.ReceivedAt.ToString("MMM d")), waiting @hrs @(hrs == 1 ? "hour" : "hours").</div>
+            </div>
+        </div>
+    }
+
+    <div class="panel">
+        <div class="panel-header">
+            <div>
+                <h2>Recent Processing Activities</h2>
+                <span class="panel-sub">
+                    <span class="iss-legend">
+                        <span class="iss-crit">@Html.Raw(CritSvg) critical</span>
+                        <span class="iss-warn">@Html.Raw(WarnSvg) warning only</span>
+                    </span>
+                    · hover for counts · @Model.ClientName · pick a status and package · click any row to view details
+                </span>
+            </div>
+            <div class="dash-filters">
+                <select id="fStatus" aria-label="Status"></select>
+                <select id="fPkg" aria-label="Package"></select>
+            </div>
+        </div>
+        <div class="dash-table-wrap">
+            <table class="data-table dash-table">
+                <thead>
+                    <tr>
+                        <th>Activity ID</th><th>Package</th><th>Received</th><th>Status</th>
+                        <th class="num">Records</th><th>Rows with Issues</th><th>Output File</th>
+                    </tr>
+                </thead>
+                <tbody id="actBody">
+                    @foreach (var r in Model.Rows)
+                    {
+                        var critP = Ratio(r.CriticalRows, r.Records);
+                        var warnP = Ratio(r.WarningRows, r.Records);
+                        var clean = Math.Max(r.Records - r.CriticalRows - r.WarningRows, 0);
+                        var tip = $"Critical: {r.CriticalRows:N0} of {r.Records:N0} rows ({Pct(critP)})\nWarning only: {r.WarningRows:N0} rows ({Pct(warnP)})\nClean: {clean:N0} rows";
+                        <tr data-status="@r.Bucket" data-pkg="@(r.PackageId?.ToString() ?? "0")" data-pkgname="@r.PackageName"
+                            data-href="@Url.Action("Activity", "Dashboard", new { id = r.FileRunId })">
+                            <td><a href="@Url.Action("Activity", "Dashboard", new { id = r.FileRunId })" style="color:var(--primary);font-weight:600">@r.ActivityId</a><div class="act-file">@r.FileName</div></td>
+                            <td>@r.PackageName</td>
+                            <td>@r.ReceivedAt.ToString("MMM d, yyyy HH:mm")</td>
+                            <td>
+                                @switch (r.Bucket)
+                                {
+                                    case "awaiting":  <span class="badge pending">Awaiting Approval</span> break;
+                                    case "completed": <span class="badge success">Completed</span> break;
+                                    case "failed":    <span class="badge danger">Failed</span> break;
+                                    default:          <span class="badge danger">Rejected</span> break;
+                                }
+                            </td>
+                            <td class="num">@r.Records.ToString("N0")</td>
+                            <td>
+                                @if (r.CriticalRows == 0 && r.WarningRows == 0)
+                                {
+                                    <span class="iss-none">✓ None</span>
+                                }
+                                else
+                                {
+                                    <span class="iss" tabindex="0" data-tip="@tip">
+                                        @if (r.CriticalRows > 0) { <span class="iss-crit">@Html.Raw(CritSvg)@Pct(critP)</span> }
+                                        @if (r.WarningRows > 0)  { <span class="iss-warn">@Html.Raw(WarnSvg)@Pct(warnP)</span> }
+                                    </span>
+                                }
+                            </td>
+                            <td>
+                                @if (r.HasOutput)
+                                {
+                                    <a asp-controller="Approval" asp-action="Download" asp-route-fileRunId="@r.FileRunId" class="dl-link" style="color:var(--primary)">⬇ Download</a>
+                                }
+                                else { <span>—</span> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="dash-empty" id="actEmpty" hidden>No activities for this package and status.</div>
+        <div class="dash-foot">
+            <span id="actInfo"></span>
+            <span>
+                <button type="button" class="btn btn-ghost btn-sm" id="actPrev">← Prev</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="actNext">Next →</button>
+            </span>
+        </div>
+    </div>
+    <div id="issTip"></div>
+}
+
+@section Scripts {
+<script>
+(function () {
+    var clientName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ClientName));
+    var PAGE = 10, page = 0;
+    var body = document.getElementById('actBody');
+    if (!body) { return; }
+    var rows = Array.prototype.slice.call(body.querySelectorAll('tr'));
+    var fStatus = document.getElementById('fStatus'), fPkg = document.getElementById('fPkg');
+    var LABEL = { awaiting: 'Awaiting Approval', completed: 'Completed', failed: 'Failed', rejected: 'Rejected' };
+    var ORDER = ['awaiting', 'completed', 'failed', 'rejected'];
+
+    document.getElementById('clientPicker').addEventListener('change', function () {
+        location.href = '@Url.Action("Index", "Dashboard")?clientId=' + encodeURIComponent(this.value);
+    });
+
+    function fill(sel, items, keep) {
+        sel.innerHTML = '';
+        items.forEach(function (i) { var o = document.createElement('option'); o.value = i[0]; o.textContent = i[1]; sel.appendChild(o); });
+        if (keep && items.some(function (i) { return i[0] === keep; })) sel.value = keep;
+    }
+    function buildStatus() {
+        var have = ORDER.filter(function (s) { return rows.some(function (r) { return r.dataset.status === s; }); });
+        fill(fStatus, have.map(function (s) { return [s, LABEL[s]]; }));
+        fStatus.value = have.indexOf('awaiting') >= 0 ? 'awaiting' : (have[0] || '');
+        fStatus.disabled = have.length === 0;
+    }
+    function buildPkg() {
+        var seen = {}, pk = [];
+        rows.forEach(function (r) {
+            if (r.dataset.status === fStatus.value && !seen[r.dataset.pkg]) { seen[r.dataset.pkg] = 1; pk.push([r.dataset.pkg, r.dataset.pkgname]); }
+        });
+        if (pk.length > 1) pk.unshift(['all', 'All Packages']);
+        fill(fPkg, pk);
+        fPkg.disabled = pk.length === 0;
+    }
+    function visible() {
+        return rows.filter(function (r) {
+            return r.dataset.status === fStatus.value && (fPkg.value === 'all' || r.dataset.pkg === fPkg.value);
+        });
+    }
+    function render() {
+        var v = visible(), pages = Math.max(1, Math.ceil(v.length / PAGE));
+        if (page >= pages) page = pages - 1;
+        rows.forEach(function (r) { r.hidden = true; });
+        v.slice(page * PAGE, page * PAGE + PAGE).forEach(function (r) { r.hidden = false; });
+        document.getElementById('actEmpty').hidden = v.length > 0;
+        var pkgTxt = fPkg.options.length ? fPkg.options[fPkg.selectedIndex].text : '—';
+        document.getElementById('actInfo').textContent = 'Showing ' + Math.min(PAGE, Math.max(0, v.length - page * PAGE)) +
+            ' of ' + v.length + ' · ' + clientName + ' · ' + (LABEL[fStatus.value] || '—') + ' · ' + pkgTxt;
+        document.getElementById('actPrev').disabled = page === 0;
+        document.getElementById('actNext').disabled = page >= pages - 1;
+    }
+    fStatus.addEventListener('change', function () { page = 0; buildPkg(); render(); });
+    fPkg.addEventListener('change', function () { page = 0; render(); });
+    document.getElementById('actPrev').addEventListener('click', function () { page--; render(); });
+    document.getElementById('actNext').addEventListener('click', function () { page++; render(); });
+
+    body.addEventListener('click', function (e) {
+        if (e.target.closest('a.dl-link')) return;
+        var tr = e.target.closest('tr[data-href]');
+        if (tr) location.href = tr.dataset.href;
+    });
+
+    // tooltip
+    var tip = document.getElementById('issTip');
+    function show(el) {
+        tip.textContent = el.dataset.tip; tip.style.display = 'block';
+        var b = el.getBoundingClientRect();
+        tip.style.left = Math.max(8, Math.min(b.left, innerWidth - tip.offsetWidth - 8)) + 'px';
+        tip.style.top = (b.top - tip.offsetHeight - 8 > 0 ? b.top - tip.offsetHeight - 8 : b.bottom + 8) + 'px';
+    }
+    function hide() { tip.style.display = 'none'; }
+    body.addEventListener('mouseover', function (e) { var s = e.target.closest('.iss'); if (s) show(s); });
+    body.addEventListener('mouseout', function (e) { if (e.target.closest('.iss')) hide(); });
+    body.addEventListener('focusin', function (e) { var s = e.target.closest('.iss'); if (s) show(s); });
+    body.addEventListener('focusout', hide);
+
+    // export the rows currently matching the filters
+    document.getElementById('dashExport').addEventListener('click', function () {
+        var lines = [['Activity ID / File', 'Package', 'Received', 'Status', 'Records', 'Issues'].join(',')];
+        visible().forEach(function (r) {
+            var c = r.children;
+            var cell = function (i) { return '"' + c[i].innerText.replace(/\s*\n\s*/g, ' | ').replace(/"/g, '""').trim() + '"'; };
+            lines.push([cell(0), cell(1), cell(2), cell(3), cell(4), cell(5)].join(','));
+        });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv' }));
+        a.download = 'activities.csv'; document.body.appendChild(a); a.click(); a.remove();
+    });
+
+    buildStatus(); buildPkg(); render();
+})();
+</script>
+}

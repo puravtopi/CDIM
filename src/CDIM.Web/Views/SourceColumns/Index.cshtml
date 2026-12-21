@@ -1,0 +1,669 @@
+@model CDIM.Web.Models.ViewModels.SourceColumnsIndexViewModel
+
+@{
+    Layout = null;   // partial when AJAX-embedded; layout comes from PackageConfig
+}
+
+<style>
+    /* ── Header ──────────────────────────────────────── */
+    .sc-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 0 16px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 0;
+    }
+
+    .sc-header-left {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .sc-header-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .sc-header-left h3 {
+        font-size: 15px;
+        font-weight: 700;
+        margin: 0;
+        color: var(--text);
+    }
+
+    .sc-col-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1px 9px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 700;
+        background: var(--primary, #2563eb);
+        color: #fff;
+        min-width: 22px;
+    }
+
+    .sc-header-left p {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin: 0;
+    }
+
+    /* ── Panels ───────────────────────────────────────── */
+    .sc-panel {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    /* ── Add / Edit form section ──────────────────────── */
+    .sc-form-section {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--panel);
+    }
+
+    .sc-form-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg);
+    }
+
+    .sc-form-header-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .sc-form-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        background: var(--primary, #2563eb);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .sc-form-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--text);
+    }
+
+    .sc-form-new-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 12px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--bg);
+        color: var(--primary, #2563eb);
+        border: 1px solid var(--primary, #2563eb);
+        cursor: pointer;
+    }
+
+        .sc-form-new-btn:hover {
+            background: var(--primary, #2563eb);
+            color: #fff;
+        }
+
+    /* ── Form body ────────────────────────────────────── */
+    .sc-form-body {
+        padding: 20px;
+    }
+
+    .sc-fg-two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-bottom: 14px;
+    }
+
+    .sc-fg-three {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 16px;
+        margin-bottom: 14px;
+    }
+
+    @@media (max-width: 640px) {
+        .sc-fg-two, .sc-fg-three {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    /* variable preview */
+    .sc-var-preview {
+        font-family: monospace;
+        font-size: 12px;
+        padding: 7px 10px;
+        border-radius: 7px;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: #1d4ed8;
+        cursor: default;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    /* required row */
+    .sc-required-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        border-radius: 8px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        cursor: pointer;
+        user-select: none;
+        margin-bottom: 0;
+    }
+
+        .sc-required-row:hover {
+            border-color: var(--primary, #2563eb);
+        }
+
+    .sc-required-label {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text);
+        flex: 1;
+    }
+
+    .sc-required-sub {
+        font-size: 11px;
+        color: var(--text-muted);
+        font-weight: 400;
+        display: block;
+        margin-top: 2px;
+    }
+
+    .req-star {
+        color: #dc2626;
+    }
+
+    .sc-auto-label {
+        font-size: 11px;
+        color: var(--text-muted);
+        font-weight: 400;
+    }
+
+    /* form footer */
+    .sc-form-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 14px 20px;
+        border-top: 1px solid var(--border);
+        background: var(--bg);
+    }
+</style>
+
+<div class="panel" style="margin-bottom:22px">
+    <div class="pe-card-head">
+        <div class="pe-sftp-head">
+            <div>
+                <h3>Source Columns  (@Model.Fields.Count)</h3>
+                <p> @Model.ClientName — @Model.PackageName</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+                <button class="btn btn-ghost btn-sm" id="sc-read-header-btn" onclick="openHeaderImport()">⬆ Read Header from Sample File</button>
+                <button class="btn btn-primary btn-add-new" onclick="openNewScField()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    Add Column
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <div id="sc-list-wrap">
+            @await Html.PartialAsync("_FieldsList", Model)
+        </div>
+
+    </div>
+</div>
+<!-- ── Read Header from Sample File (hidden by default) ── -->
+<div class="sc-form-section" id="sc-import-panel" style="margin-top:16px;display:none">
+    <div class="sc-form-header">
+        <div class="sc-form-header-left">
+            <span class="sc-form-icon">⬆</span>
+            <span class="sc-form-title">Read Header from Sample File</span>
+        </div>
+        <button type="button" class="vr-close-btn" onclick="closeHeaderImport()">✕</button>
+    </div>
+    <div class="sc-form-body">
+        <div style="font-size:12.5px;margin-bottom:10px">
+            Sample file: <code id="sc-imp-file" style="word-break:break-all"></code>
+            <span style="color:var(--text-muted)">· change it in Package Settings</span>
+        </div>
+        <div id="sc-imp-pw-row" style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+            <input type="password" id="sc-imp-pw" autocomplete="new-password" placeholder="SFTP password (used for this read only, never saved)"
+                   style="flex:1;min-width:220px;padding:8px 10px;border:1px solid var(--border);border-radius:7px;font-size:13px;background:var(--surface,#fff);color:var(--text)" />
+            <button type="button" class="btn btn-ghost btn-sm" onclick="runHeaderRead()">Read Header</button>
+        </div>
+        <div id="sc-imp-msg" style="display:none;margin-bottom:10px;padding:8px 12px;border-radius:7px;font-size:12.5px"></div>
+        <div id="sc-imp-list" style="display:none">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12.5px">
+                <span id="sc-imp-summary" style="color:var(--text-muted)"></span>
+                <label style="cursor:pointer"><input type="checkbox" id="sc-imp-all" onchange="headerSelectAll(this.checked)" style="margin-right:6px" />Select all new</label>
+            </div>
+            <div id="sc-imp-rows" style="border:1px solid var(--border);border-radius:8px;max-height:320px;overflow:auto"></div>
+        </div>
+    </div>
+    <div class="sc-form-footer">
+        <button type="button" class="btn btn-ghost" onclick="closeHeaderImport()">Close</button>
+        <button type="button" class="btn btn-primary" id="sc-imp-add" onclick="importHeaderColumns()" disabled>Add Selected Columns</button>
+    </div>
+</div>
+<!-- ── Add / Edit Column form (hidden by default) ── -->
+<div class="sc-form-section" id="sc-edit-panel" style="margin-top:16px;display:none">
+    <div class="sc-form-header">
+        <div class="sc-form-header-left">
+            <span class="sc-form-icon" id="sc-form-icon">+</span>
+            <span class="sc-form-title" id="sc-form-title">Add Column</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+            <button type="button" class="sc-form-new-btn" id="sc-form-new-btn"
+                    onclick="resetScForm()" style="display:none">
+                + New Column
+            </button>
+            <button type="button" class="vr-close-btn" onclick="closeScPanel()">✕</button>
+        </div>
+    </div>
+
+    <div class="sc-form-body">
+        @Html.AntiForgeryToken()
+        <input type="hidden" id="sc-fld-id" value="0" />
+        <input type="hidden" id="sc-fld-pkg" value="@Model.ClientPackageId" />
+
+        <!-- Identity row -->
+        <div class="sc-fg-two">
+            <div class="field">
+                <label>Column Name in File <span class="req-star">*</span></label>
+                <input type="text" id="sc-fld-name" placeholder="e.g. EmploymentSSN" />
+            </div>
+            <div class="field">
+                <label>Variable Reference <span class="sc-auto-label">(auto)</span></label>
+                <input type="text" id="sc-fld-var" readonly class="sc-var-preview" value="{src.}" />
+            </div>
+        </div>
+
+        <!-- Type / constraints row -->
+        <div class="sc-fg-three">
+            <div class="field">
+                <label>Data Type</label>
+                <select id="sc-fld-type">
+                    <option value="String">Text</option>
+                    <option value="Date">Date</option>
+                    <option value="Number">Number</option>
+                    <option value="Decimal">Decimal</option>
+                    <option value="Boolean">Boolean</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>Max Length</label>
+                <input type="number" id="sc-fld-maxlen" min="1" placeholder="blank = unlimited" />
+            </div>
+            <div class="field">
+                <label>Sort Order</label>
+                <input type="number" id="sc-fld-sort" min="0" value="@(Model.Fields.Count + 1)" />
+            </div>
+        </div>
+
+        <!-- Format pattern -->
+        <div class="field" style="margin-bottom:14px">
+            <label>Format / Pattern</label>
+            <input type="text" id="sc-fld-format"
+                   placeholder="e.g. 999-99-9999 or MM/DD/YYYY or regex ^\d{3}-\d{2}-\d{4}$" />
+        </div>
+
+        <!-- Required toggle -->
+        <label class="sc-required-row" for="sc-fld-required">
+            <input type="checkbox" id="sc-fld-required"
+                   style="width:16px;height:16px;cursor:pointer;accent-color:var(--primary,#2563eb);flex-shrink:0" />
+            <span class="sc-required-label">
+                Required Field
+                <span class="sc-required-sub">This column must be non-empty in every inbound row</span>
+            </span>
+        </label>
+    </div>
+
+    <div class="sc-form-footer">
+        <button type="button" class="btn btn-ghost" onclick="resetScForm()">Clear</button>
+        <button type="button" class="btn btn-primary" id="sc-save-btn" onclick="saveScColumn()">
+            Save Column
+        </button>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var clientPackageId = @Model.ClientPackageId;
+
+        /* ── live variable preview ── */
+        var nameInput = document.getElementById('sc-fld-name');
+        var varPrev   = document.getElementById('sc-fld-var');
+        nameInput.addEventListener('input', function () {
+            varPrev.value = '{src.' + this.value + '}';
+        });
+
+        /* ── show / hide panel ── */
+        window.closeScPanel = function () {
+            document.getElementById('sc-edit-panel').style.display = 'none';
+        };
+
+        function showScPanel() {
+            document.getElementById('sc-edit-panel').style.display = '';
+            document.getElementById('sc-edit-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        /* ── open Edit — populate form from row data-attributes ── */
+        window.openEditField = function (fieldId) {
+            var row = document.querySelector('#sc-tbody tr[data-fieldid="' + fieldId + '"]');
+            if (!row) return;
+
+            document.getElementById('sc-fld-id').value      = fieldId;
+            nameInput.value                                  = row.dataset.fieldname     || '';
+            document.getElementById('sc-fld-type').value    = row.dataset.datatype      || 'String';
+            document.getElementById('sc-fld-maxlen').value  = row.dataset.maxlength     || '';
+            document.getElementById('sc-fld-sort').value    = row.dataset.sortorder     || '';
+            document.getElementById('sc-fld-format').value  = row.dataset.formatpattern || '';
+            document.getElementById('sc-fld-required').checked = (row.dataset.isrequired === 'true');
+            varPrev.value = '{src.' + (row.dataset.fieldname || '') + '}';
+
+            document.getElementById('sc-form-title').textContent   = 'Edit Column';
+            document.getElementById('sc-form-icon').textContent    = '✏';
+            document.getElementById('sc-form-new-btn').style.display = '';
+
+            showScPanel();
+        };
+
+        /* ── reset to Add mode (Clear button — keeps panel open) ── */
+        window.resetScForm = function () {
+            document.getElementById('sc-fld-id').value      = '0';
+            nameInput.value                                  = '';
+            document.getElementById('sc-fld-type').value    = 'String';
+            document.getElementById('sc-fld-maxlen').value  = '';
+            document.getElementById('sc-fld-sort').value    = '';
+            document.getElementById('sc-fld-format').value  = '';
+            document.getElementById('sc-fld-required').checked = false;
+            varPrev.value = '{src.}';
+
+            document.getElementById('sc-form-title').textContent   = 'Add Column';
+            document.getElementById('sc-form-icon').textContent    = '+';
+            document.getElementById('sc-form-new-btn').style.display = 'none';
+            nameInput.focus();
+        };
+
+        /* ── open Add mode and show panel ── */
+        window.openNewScField = function () {
+            resetScForm();
+            showScPanel();
+        };
+
+        /* ── delete via AJAX — removes row directly, no page re-fetch ── */
+        window.deleteScColumn = function (fieldId, fieldName, confirmed) {
+            if (!confirmed) {
+                cdimConfirm('Delete column ' + fieldName + '?', { title: 'Delete column', okText: 'Delete', danger: true })
+                    .then(function (ok) { if (ok) window.deleteScColumn(fieldId, fieldName, true); });
+                return;
+            }
+
+            var token = (document.querySelector('[name=__RequestVerificationToken]') || {}).value || '';
+            var fd = new FormData();
+            fd.append('fieldId',         fieldId);
+            fd.append('clientPackageId', clientPackageId);
+            fd.append('__RequestVerificationToken', token);
+
+            fetch('/SourceColumns/Delete', {
+                method:  'POST',
+                body:    fd,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (!data.success) { alert('Delete failed.'); return; }
+
+                /* remove the row from the table */
+                var row = document.querySelector('#sc-tbody tr[data-fieldid="' + fieldId + '"]');
+                if (row) row.remove();
+
+                /* update count badge */
+                var rows  = document.querySelectorAll('#sc-tbody tr').length;
+                var badge = document.getElementById('sc-col-count-badge');
+                if (badge) badge.textContent = rows;
+
+                /* reset form to Add mode */
+                resetScForm();
+
+                /* apply the change to the other Package Config tabs */
+                if (window.onSourceColumnsChanged) window.onSourceColumnsChanged();
+            })
+            .catch(function (err) {
+                alert('Delete failed: ' + err.message);
+            });
+        };
+
+        /* ── save via AJAX (no page navigation) ── */
+        window.saveScColumn = function () {
+            var name = nameInput.value.trim();
+            if (!name) { nameInput.focus(); return; }
+
+            var saveBtn = document.getElementById('sc-save-btn');
+            saveBtn.disabled    = true;
+            saveBtn.textContent = 'Saving…';
+
+            var token = (document.querySelector('[name=__RequestVerificationToken]') || {}).value || '';
+            var fd = new FormData();
+            fd.append('FieldId',         document.getElementById('sc-fld-id').value);
+            fd.append('ClientPackageId', clientPackageId);
+            fd.append('FieldName',       name);
+            fd.append('DataType',        document.getElementById('sc-fld-type').value);
+            fd.append('MaxLength',       document.getElementById('sc-fld-maxlen').value);
+            fd.append('SortOrder',       document.getElementById('sc-fld-sort').value || '0');
+            fd.append('FormatPattern',   document.getElementById('sc-fld-format').value);
+            fd.append('IsRequired',      document.getElementById('sc-fld-required').checked ? 'true' : 'false');
+            fd.append('__RequestVerificationToken', token);
+
+            /* POST to Save (redirect: manual so we don't follow the 302),
+               then fetch the Index partial to refresh just the list */
+            fetch('/SourceColumns/Save', { method: 'POST', body: fd, redirect: 'manual' })
+            .then(function () {
+                return fetch('/SourceColumns/Index?clientPackageId=' + clientPackageId + '&_=' + Date.now(), {
+                    cache: 'no-store',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+            })
+            .then(function (r) { return r.text(); })
+            .then(function (html) {
+                var parser  = new DOMParser();
+                var doc     = parser.parseFromString(html, 'text/html');
+                var newWrap = doc.getElementById('sc-list-wrap');
+                if (newWrap) {
+                    document.getElementById('sc-list-wrap').innerHTML = newWrap.innerHTML;
+                }
+                /* update count badge */
+                var rows  = document.querySelectorAll('#sc-tbody tr').length;
+                var badge = document.getElementById('sc-col-count-badge');
+                if (badge) badge.textContent = rows;
+
+                resetScForm();
+                closeScPanel();
+
+                /* apply the change to the other Package Config tabs */
+                if (window.onSourceColumnsChanged) window.onSourceColumnsChanged();
+            })
+            .catch(function (err) {
+                alert('Save failed: ' + err.message);
+            })
+            .finally(function () {
+                saveBtn.disabled    = false;
+                saveBtn.textContent = 'Save Column';
+            });
+        };
+    })();
+</script>
+
+<script>
+(function () {
+    var clientPackageId = @Model.ClientPackageId;
+    var $ = function (id) { return document.getElementById(id); };
+    var pv = function (id) { var el = $(id); return el && el.value ? el.value.trim() : ''; };
+    var token = function () { return (document.querySelector('[name=__RequestVerificationToken]') || {}).value || ''; };
+
+    function msg(text, kind) {
+        var m = $('sc-imp-msg');
+        if (!text) { m.style.display = 'none'; return; }
+        m.style.display = 'block';
+        m.textContent = text;
+        var ok = kind === 'ok';
+        m.style.background = ok ? '#dcfce7' : '#fee2e2';
+        m.style.border = '1px solid ' + (ok ? '#bbf7d0' : '#fca5a5');
+        m.style.color = ok ? '#15803d' : '#b91c1c';
+    }
+
+    function updateAddBtn() {
+        var n = document.querySelectorAll('#sc-imp-rows input[type=checkbox]:checked').length;
+        var b = $('sc-imp-add');
+        b.disabled = n === 0;
+        b.textContent = n ? 'Add Selected Columns (' + n + ')' : 'Add Selected Columns';
+    }
+
+    window.closeHeaderImport = function () { $('sc-import-panel').style.display = 'none'; };
+
+    window.openHeaderImport = function () {
+        $('sc-import-panel').style.display = '';
+        $('sc-import-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        $('sc-imp-list').style.display = 'none';
+        msg('');
+        updateAddBtn();
+
+        var path = pv('SampleFilePath');
+        $('sc-imp-file').textContent = path || '(not set)';
+        if (!$('SftpHost')) { msg('Open Package Settings once so the SFTP details are available, then try again.'); return; }
+        if (!path) { msg('No sample file is set. In Package Settings, choose one with Browse SFTP (and Save).'); return; }
+
+        var isPw = (pv('SftpAuthType') || 'Password') === 'Password';
+        $('sc-imp-pw-row').style.display = isPw ? 'flex' : 'none';
+        var saved = (pv('SftpPwSavedFlag') === '1');
+        if (isPw && !$('sc-imp-pw').value) $('sc-imp-pw').value = ($('SftpTestPassword') || {}).value || '';
+        $('sc-imp-pw-row').style.display = (isPw && !saved && !$('sc-imp-pw').value) ? 'flex' : 'none';
+        if (!isPw || saved || $('sc-imp-pw').value) runHeaderRead();
+        else $('sc-imp-pw').focus();
+    };
+
+    window.runHeaderRead = async function () {
+        var path = pv('SampleFilePath');
+        if (!path) { msg('No sample file is set.'); return; }
+        var isPw = (pv('SftpAuthType') || 'Password') === 'Password';
+        if (isPw && pv('SftpPwSavedFlag') !== '1' && !$('sc-imp-pw').value) {
+            $('sc-imp-pw-row').style.display = 'flex';
+            msg('Enter the SFTP password (or save it in Package Settings).'); $('sc-imp-pw').focus(); return;
+        }
+
+        msg('Reading the header…', 'ok');
+        $('sc-imp-list').style.display = 'none';
+        try {
+            var fd = new FormData();
+            fd.append('clientPackageId', clientPackageId);
+            fd.append('host', pv('SftpHost'));
+            fd.append('port', parseInt(pv('SftpPort')) || 22);
+            fd.append('username', pv('SftpUsername'));
+            fd.append('authType', pv('SftpAuthType') || 'Password');
+            fd.append('password', isPw ? $('sc-imp-pw').value : '');
+            fd.append('privateKey', ($('SftpTestKey') || {}).value || '');
+            fd.append('passphrase', ($('SftpTestPassphrase') || {}).value || '');
+            fd.append('filePath', path);
+            fd.append('fileType', pv('FileType'));
+            fd.append('delimiter', ($('Delimiter') || {}).value || '');
+            fd.append('sheetName', pv('SheetNameInbound'));
+            fd.append('__RequestVerificationToken', token());
+
+            var res  = await fetch('/SourceColumns/ReadHeader', { method: 'POST', body: fd });
+            var data = await res.json();
+            if (!data.success) { msg(data.message || 'Could not read the header.'); return; }
+            renderColumns(data);
+        } catch (e) { msg('Request failed: ' + e.message); }
+    };
+
+    function renderColumns(data) {
+        var rows = $('sc-imp-rows'); rows.textContent = '';
+        var nNew = 0, nExist = 0, nDup = 0;
+        data.columns.forEach(function (c) {
+            var row = document.createElement('label');
+            row.style.cssText = 'display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border);font-size:13px';
+            var cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = c.name;
+            var ok = c.status === 'new' && !c.tooLong;
+            cb.disabled = !ok; cb.checked = ok;
+            cb.onchange = updateAddBtn;
+            row.style.cursor = ok ? 'pointer' : 'default';
+            if (!ok) row.style.opacity = '.65';
+            var name = document.createElement('span'); name.style.flex = '1'; name.style.wordBreak = 'break-all'; name.textContent = c.name;
+            var tag = document.createElement('span');
+            tag.style.cssText = 'font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;white-space:nowrap';
+            if (c.tooLong)                { tag.textContent = 'Too long (max 100)'; tag.style.background = '#fee2e2'; tag.style.color = '#b91c1c'; }
+            else if (c.status === 'exists')    { tag.textContent = 'Already exists'; tag.style.background = '#e5e7eb'; tag.style.color = '#4b5563'; nExist++; }
+            else if (c.status === 'dupinfile') { tag.textContent = 'Duplicate in file'; tag.style.background = '#fef3c7'; tag.style.color = '#b45309'; nDup++; }
+            else                               { tag.textContent = 'New'; tag.style.background = '#dcfce7'; tag.style.color = '#15803d'; nNew++; }
+            row.appendChild(cb); row.appendChild(name); row.appendChild(tag);
+            rows.appendChild(row);
+        });
+        $('sc-imp-summary').textContent = data.columns.length + ' columns · ' + nNew + ' new · ' + nExist + ' already exist' + (nDup ? ' · ' + nDup + ' duplicate in file' : '');
+        $('sc-imp-all').checked = nNew > 0;
+        $('sc-imp-list').style.display = '';
+        msg(data.message + (nNew === 0 ? ' Nothing new to add.' : ''), 'ok');
+        updateAddBtn();
+    }
+
+    window.headerSelectAll = function (on) {
+        document.querySelectorAll('#sc-imp-rows input[type=checkbox]:not(:disabled)').forEach(function (cb) { cb.checked = on; });
+        updateAddBtn();
+    };
+
+    window.importHeaderColumns = async function () {
+        var names = Array.prototype.map.call(document.querySelectorAll('#sc-imp-rows input[type=checkbox]:checked'), function (cb) { return cb.value; });
+        if (!names.length) return;
+        var btn = $('sc-imp-add'); btn.disabled = true; btn.textContent = 'Adding…';
+        try {
+            var fd = new FormData();
+            fd.append('clientPackageId', clientPackageId);
+            names.forEach(function (n) { fd.append('names', n); });
+            fd.append('__RequestVerificationToken', token());
+            var res  = await fetch('/SourceColumns/ImportColumns', { method: 'POST', body: fd });
+            var data = await res.json();
+            if (!data.success) { msg('Could not add the columns.'); return; }
+
+            // refresh the grid + count, same way Save does
+            var html = await (await fetch('/SourceColumns/Index?clientPackageId=' + clientPackageId + '&_=' + Date.now(),
+                { cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } })).text();
+            var doc = new DOMParser().parseFromString(html, 'text/html');
+            var wrap = doc.getElementById('sc-list-wrap');
+            if (wrap) $('sc-list-wrap').innerHTML = wrap.innerHTML;
+            var badge = $('sc-col-count-badge');
+            if (badge) badge.textContent = document.querySelectorAll('#sc-tbody tr').length;
+            if (window.onSourceColumnsChanged) window.onSourceColumnsChanged();
+
+            await window.runHeaderRead();
+            msg('Added ' + data.added + ' column' + (data.added === 1 ? '' : 's') +
+                (data.skipped && data.skipped.length ? ' · skipped ' + data.skipped.length + ' that already existed' : '') + '.', 'ok');
+        } catch (e) { msg('Add failed: ' + e.message); }
+        finally { updateAddBtn(); }
+    };
+})();
+</script>

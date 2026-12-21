@@ -1,0 +1,139 @@
+@model ReviewSubmitViewModel
+@{
+    ViewData["Title"] = "File Processing";
+    var runKey = ViewData["RunKey"]?.ToString() ?? "";
+}
+
+<div class="content-header">
+    <div>
+        <h1>Review &amp; Submit</h1>
+        <p class="sub">Step 4 of 4 — Download results and submit for approval</p>
+    </div>
+</div>
+
+<div class="steps">
+    <div class="step-node done"><div class="step-circle">✓</div> Select Client</div>
+    <div class="step-line done"></div>
+    <div class="step-node done"><div class="step-circle">✓</div> Upload File</div>
+    <div class="step-line done"></div>
+    <div class="step-node done"><div class="step-circle">✓</div> Validate</div>
+    <div class="step-line done"></div>
+    <div class="step-node active"><div class="step-circle">4</div> Review &amp; Submit</div>
+</div>
+
+<!-- Summary -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px">
+    <div class="stat-card">
+        <div class="stat-value">@Model.TotalRecords</div>
+        <div class="stat-label">Total Records</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--success)">@Model.ValidRecords</div>
+        <div class="stat-label">Scrubbed (Valid)</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--danger)">@Model.ErrorCount</div>
+        <div class="stat-label">Errors</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--warning)">@Model.WarningCount</div>
+        <div class="stat-label">Warnings</div>
+    </div>
+</div>
+
+<div class="two-col">
+    <!-- Downloads -->
+    <div class="panel">
+        <div class="panel-header"><h2>Download Output Files</h2></div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:14px">
+
+            <!-- Scrubbed file -->
+            <div class="file-item">
+                <span class="file-icon">📗</span>
+                <div style="flex:1">
+                    <div class="file-name">@Model.ScrubbedFileName</div>
+                    <div class="file-meta">@Model.ValidRecords cleaned records · Sheet "Census"</div>
+                </div>
+                <a asp-action="Download"
+                   asp-route-runKey="@runKey"
+                   asp-route-type="scrubbed"
+                   class="btn btn-primary btn-sm">
+                    ⬇ Download
+                </a>
+            </div>
+
+            <!-- Error report -->
+            @if (Model.ErrorCount > 0 || Model.WarningCount > 0)
+            {
+            <div class="file-item">
+                <span class="file-icon">📕</span>
+                <div style="flex:1">
+                    <div class="file-name">@Model.ErrorFileName</div>
+                    <div class="file-meta">
+                        @(Model.ErrorCount + Model.WarningCount) issues
+                        (@Model.ErrorCount errors, @Model.WarningCount warnings)
+                    </div>
+                </div>
+                <a asp-action="Download"
+                   asp-route-runKey="@runKey"
+                   asp-route-type="errors"
+                   class="btn btn-ghost btn-sm">
+                    ⬇ Download
+                </a>
+            </div>
+            }
+        </div>
+    </div>
+
+    <!-- Submit panel -->
+    <div class="panel">
+        <div class="panel-header"><h2>Submit for Approval</h2></div>
+        <div class="panel-body">
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert danger" style="margin-bottom:12px">@TempData["Error"]</div>
+            }
+
+            <p style="font-size:14px;color:var(--text-muted);margin-bottom:16px">
+                @if (Model.CanSubmit)
+                {
+                    @:The scrubbed file is ready.
+                    if (Model.WarningCount > 0)
+                    {
+                        @: <strong>@Model.WarningCount warning@(Model.WarningCount == 1 ? "" : "s")</strong>
+                        @: were noted but rows are included.
+                    }
+                    @: Submit to send for manager approval.
+                }
+                else
+                {
+                    @:No valid records to submit. Please correct errors and re-upload.
+                }
+            </p>
+
+            @if (Model.CanSubmit)
+            {
+                <form asp-action="Submit" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="runKey" value="@runKey" />
+                    <button type="submit" class="btn btn-primary" style="width:100%">
+                        Submit to BAS →
+                    </button>
+                </form>
+            }
+            else
+            {
+                <button class="btn btn-primary" style="width:100%;opacity:.5;cursor:not-allowed" disabled>
+                    Submit to BAS →
+                </button>
+            }
+
+            <div style="margin-top:12px">
+                <a asp-action="Validate" asp-route-runKey="@runKey"
+                   class="btn btn-ghost" style="width:100%;justify-content:center">
+                    ← Back to Validation
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

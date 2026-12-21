@@ -1,0 +1,163 @@
+@* Scalable client picker for Roles & Client Access.
+   Turns the row of client buttons into: "All clients" + a searchable drop-down list with checkboxes + a summary of the
+   selected clients. It re-uses the existing checkboxes, so the existing select / save logic is unchanged. *@
+<style>
+    .cl-pick          { display: block !important; position: relative; }
+    .cl-pick-top      { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .cl-pick-btn      { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--border,#d5dbe3); border-radius: 999px;
+                        background: var(--panel,#fff); color: var(--text,#111827); font-size: 12px; font-weight: 600; font-family: inherit; cursor: pointer; }
+    .cl-pick-btn:hover{ background: var(--bg,#f3f4f6); }
+    .cl-pick-count    { font-size: 12px; color: var(--text-muted,#6b7684); }
+    .cl-sel           { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .cl-sel-empty     { font-size: 12px; color: var(--text-muted,#6b7684); margin-top: 8px; }
+    .cl-tag           { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; font-size: 12px;
+                        background: var(--primary,#003049); color: #fff; }
+    .cl-tag button    { border: 0; background: transparent; color: #fff; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; opacity: .8; }
+    .cl-tag button:hover { opacity: 1; }
+    .cl-tag.more      { background: var(--bg,#eef1f5); color: var(--text-muted,#6b7684); padding: 3px 10px; }
+    .cl-pop           { position: absolute; z-index: 60; left: 0; top: 36px; width: 360px; max-width: 94vw; background: var(--panel,#fff);
+                        border: 1px solid var(--border,#d5dbe3); border-radius: 10px; box-shadow: 0 10px 32px rgba(0,0,0,.18); padding: 10px; }
+    .cl-pop[hidden]   { display: none; }
+    .cl-pop-search    { width: 100%; box-sizing: border-box; border: 1px solid var(--border,#d5dbe3); border-radius: 8px; padding: 8px 10px; font-size: 13px; font-family: inherit;
+                        color: var(--text,#111827); background: var(--panel,#fff); }
+    .cl-pop-bar       { display: flex; align-items: center; gap: 10px; margin: 8px 2px 4px; font-size: 12px; color: var(--text-muted,#6b7684); }
+    .cl-pop-bar a     { color: var(--primary,#003049); font-weight: 600; cursor: pointer; text-decoration: none; }
+    .cl-pop-bar a:hover { text-decoration: underline; }
+    .cl-pop-bar .sp   { flex: 1; }
+    .cl-pop-list      { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
+    .cl-pop-list .cl-chip { display: flex; justify-content: space-between; width: 100%; box-sizing: border-box; border: 0; border-radius: 6px; padding: 7px 10px;
+                        font-size: 13px; background: transparent; color: var(--text,#111827); }
+    .cl-pop-list .cl-chip:hover { background: var(--bg,#f3f4f6); }
+    .cl-pop-list .cl-chip.on { background: #e6eef4; color: var(--primary,#003049); font-weight: 600; border: 0; }
+    .cl-pop-list .cl-chip.on::after { content: "\2713"; }
+    .cl-pop-none      { padding: 14px 8px; text-align: center; font-size: 12.5px; color: var(--text-muted,#6b7684); }
+</style>
+<script>
+(function () {
+    var MAX_TAGS = 8;
+
+    function enhance(row) {
+        var chips = row.querySelector('.cl-chips');
+        if (!chips || chips.dataset.enh) return;
+        var labels = Array.prototype.slice.call(chips.querySelectorAll(':scope > .cl-chip'));
+        if (labels.length < 2) return;
+        chips.dataset.enh = '1';
+        var allLbl = labels[0], items = labels.slice(1);
+        var allCb = allLbl.querySelector('input');
+
+        chips.classList.add('cl-pick');
+        chips.innerHTML = '';
+
+        var top = document.createElement('div'); top.className = 'cl-pick-top';
+        var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'cl-pick-btn';
+        btn.innerHTML = 'Select clients <span style="font-size:10px">&#9660;</span>';
+        var count = document.createElement('span'); count.className = 'cl-pick-count';
+        top.appendChild(allLbl); top.appendChild(btn); top.appendChild(count);
+
+        var sel = document.createElement('div');
+
+        var pop = document.createElement('div'); pop.className = 'cl-pop'; pop.hidden = true;
+        var search = document.createElement('input'); search.type = 'text'; search.className = 'cl-pop-search';
+        search.placeholder = 'Search ' + items.length + ' clients…'; search.autocomplete = 'off';
+        var bar = document.createElement('div'); bar.className = 'cl-pop-bar';
+        var selAll = document.createElement('a'); selAll.textContent = 'Select shown';
+        var clrAll = document.createElement('a'); clrAll.textContent = 'Clear shown';
+        var sp = document.createElement('span'); sp.className = 'sp';
+        var shown = document.createElement('span');
+        bar.appendChild(selAll); bar.appendChild(clrAll); bar.appendChild(sp); bar.appendChild(shown);
+        var list = document.createElement('div'); list.className = 'cl-pop-list';
+        items.forEach(function (l) { list.appendChild(l); });
+        var none = document.createElement('div'); none.className = 'cl-pop-none'; none.textContent = 'No clients match your search.'; none.hidden = true;
+        list.appendChild(none);
+        pop.appendChild(search); pop.appendChild(bar); pop.appendChild(list);
+
+        chips.appendChild(top); chips.appendChild(sel); chips.appendChild(pop);
+
+        function cb(l) { return l.querySelector('input'); }
+        function visible() { return items.filter(function (l) { return !l.hidden && l.style.display !== 'none'; }); }
+        function fire(el) { el.dispatchEvent(new Event('change', { bubbles: true })); }
+
+        function refresh() {
+            var picked = items.filter(function (l) { return cb(l).checked; });
+            var all = allCb && allCb.checked;
+            count.textContent = all ? 'All ' + items.length + ' clients' : picked.length + ' of ' + items.length + ' selected';
+            sel.innerHTML = '';
+            if (all) { sel.className = 'cl-sel-empty'; sel.textContent = 'Access to every client, including clients added later.'; return; }
+            if (picked.length === 0) { sel.className = 'cl-sel-empty'; sel.textContent = 'No clients selected.'; return; }
+            sel.className = 'cl-sel';
+            picked.slice(0, MAX_TAGS).forEach(function (l) {
+                var t = document.createElement('span'); t.className = 'cl-tag';
+                t.appendChild(document.createTextNode(cb(l).value));
+                var x = document.createElement('button'); x.type = 'button'; x.title = 'Remove'; x.innerHTML = '&times;';
+                x.addEventListener('click', function () { cb(l).checked = false; fire(cb(l)); });
+                t.appendChild(x); sel.appendChild(t);
+            });
+            if (picked.length > MAX_TAGS) {
+                var m = document.createElement('span'); m.className = 'cl-tag more'; m.textContent = '+' + (picked.length - MAX_TAGS) + ' more';
+                sel.appendChild(m);
+            }
+        }
+        function filter() {
+            var q = search.value.trim().toLowerCase(), n = 0;
+            items.forEach(function (l) {
+                var ok = !q || cb(l).value.toLowerCase().indexOf(q) >= 0;
+                l.style.display = ok ? '' : 'none'; if (ok) n++;
+            });
+            none.hidden = n > 0;
+            shown.textContent = n + ' shown';
+        }
+        function bulk(on) {
+            var v = visible(); if (!v.length) return;
+            v.forEach(function (l) { cb(l).checked = on; l.classList.toggle('on', on); });
+            if (on && allCb) { /* keep the "All" flag exactly as it is; onClient() clears it */ }
+            fire(cb(v[v.length - 1]));
+        }
+        // The cards around the picker clip anything that sticks out, so the list is placed with position:fixed
+        // next to the button (flipping upward when there is no room below) instead of inside the card.
+        function place() {
+            if (pop.hidden) return;
+            var r = btn.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+            var w = Math.min(360, vw - 16);
+            var below = vh - r.bottom - 14, above = r.top - 14;
+            var up = below < 320 && above > below;
+            var room = Math.max(160, (up ? above : below));
+            list.style.maxHeight = Math.max(110, Math.min(260, room - 96)) + 'px';
+            pop.style.position = 'fixed';
+            pop.style.width = w + 'px';
+            pop.style.left = Math.min(Math.max(8, r.left), vw - w - 8) + 'px';
+            if (up) { pop.style.top = 'auto'; pop.style.bottom = (vh - r.top + 6) + 'px'; }
+            else    { pop.style.bottom = 'auto'; pop.style.top = (r.bottom + 6) + 'px'; }
+        }
+        function openPop() { pop.hidden = false; search.value = ''; filter(); place(); search.focus(); }
+        function closePop() { pop.hidden = true; }
+        window.addEventListener('resize', place);
+        window.addEventListener('scroll', place, true);
+
+        btn.addEventListener('click', function (e) { e.stopPropagation(); pop.hidden ? openPop() : closePop(); });
+        pop.addEventListener('click', function (e) { e.stopPropagation(); });
+        search.addEventListener('input', filter);
+        search.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+        selAll.addEventListener('click', function () { bulk(true); });
+        clrAll.addEventListener('click', function () { bulk(false); });
+        document.addEventListener('click', closePop);
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePop(); });
+        chips.addEventListener('change', refresh);
+        // the Edit panel ticks the boxes from script (no change event) - watch the chip classes so the summary follows
+        if (window.MutationObserver) {
+            var pending = false;
+            var mo = new MutationObserver(function () {
+                if (pending) return; pending = true;
+                setTimeout(function () { pending = false; refresh(); }, 0);
+            });
+            labels.forEach(function (l) { mo.observe(l, { attributes: true, attributeFilter: ['class'] }); });
+        }
+
+        filter(); refresh();
+    }
+
+    function run() { document.querySelectorAll('.ra-row').forEach(enhance); }
+    run();
+    var host = document.getElementById('ra-list');
+    if (host && window.MutationObserver) new MutationObserver(run).observe(host, { childList: true });
+})();
+</script>

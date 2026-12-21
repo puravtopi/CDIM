@@ -1,0 +1,212 @@
+@model CDIM.Web.Models.ViewModels.OutputColumnsIndexViewModel
+
+<style>
+/* ── Output Columns Table ──────────────────────────────────── */
+.oc-table-wrap {
+    overflow-x: auto;
+}
+
+.oc-data-table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: var(--panel);
+}
+
+    .oc-data-table th {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .05em;
+        color: var(--text-muted);
+        padding: 10px 16px;
+        background: var(--bg);
+        border-bottom: 1px solid var(--border);
+        text-align: left;
+    }
+
+    .oc-data-table td {
+        padding: 13px 16px;
+        font-size: 13px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: middle;
+    }
+
+    .oc-data-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .oc-data-table tbody tr:hover td {
+        background: var(--bg);
+    }
+
+/* Row number badge */
+.oc-row-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 22px; height: 22px; padding: 0 5px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 5px; font-size: 11px; font-weight: 700; color: var(--text-muted);
+}
+
+/* Drag handle */
+.oc-drag { color: var(--text-muted); cursor: grab; font-size: 14px; letter-spacing: -1px; user-select: none; opacity: .4; }
+.oc-drag:hover { opacity: 1; }
+
+/* Column name — clickable */
+.oc-col-link {
+    font-weight: 600; color: var(--text); cursor: pointer;
+    background: none; border: none; padding: 0; font-size: 13px; text-align: left;
+}
+.oc-col-link:hover { color: var(--primary, #2563eb); text-decoration: underline; }
+
+/* Source field monospace tag */
+.oc-src-tag {
+    font-family: monospace; font-size: 11px; padding: 2px 7px;
+    background: #f0fdf4; border: 1px solid #bbf7d0;
+    border-radius: 5px; color: #15803d; white-space: nowrap;
+}
+
+/* Type badge */
+.oc-type-badge {
+    display: inline-block; padding: 3px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+.oc-type-badge.type-text    { background: #eff6ff; color: #1d4ed8; }
+.oc-type-badge.type-date    { background: #f0fdf4; color: #15803d; }
+.oc-type-badge.type-number  { background: #fdf4ff; color: #7c3aed; }
+.oc-type-badge.type-boolean { background: #fff7ed; color: #c2410c; }
+.oc-type-badge.type-lookup  { background: #fefce8; color: #a16207; }
+.oc-type-badge.type-other   { background: var(--bg); border: 1px solid var(--border); color: var(--text-muted); }
+
+/* Renamed-from hint, check pills, conversion step chips */
+.oc-renamed { display: block; font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.oc-check {
+    display: inline-block; padding: 2px 8px; margin: 1px 4px 1px 0; border-radius: 5px;
+    background: var(--primary-light, #e8f1f6); color: var(--primary, #003049);
+    font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+.oc-step {
+    display: inline-block; padding: 2px 8px; border-radius: 4px;
+    background: #eef7f1; color: #2e7d32; font-size: 11.5px; font-weight: 600; white-space: nowrap;
+}
+.oc-step-arrow { color: var(--text-muted); margin: 0 4px; font-size: 12px; }
+.oc-none { color: var(--text-muted); }
+
+/* Action buttons */
+.oc-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+
+/* Empty state */
+.oc-empty {
+    padding: 56px 24px; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.oc-empty-icon { font-size: 36px; opacity: .35; }
+.oc-empty-msg  { font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+.oc-empty-msg strong { color: var(--text); }
+</style>
+
+@if (!Model.Columns.Any())
+{
+    <div class="oc-empty">
+        <div class="oc-empty-icon">📤</div>
+        <div class="oc-empty-msg">
+            No output columns defined yet.<br>
+            Use the <strong>Add Column</strong> button to get started.
+        </div>
+    </div>
+}
+else
+{
+    <table class="oc-data-table">
+        <thead>
+            <tr>
+                <th style="width:28px"></th>
+                <th style="width:36px">#</th>
+                <th>Column Name</th>
+                <th>Type</th>
+                <th>Source Field</th>
+                <th>Checks</th>
+                <th>Conversion Steps (in order)</th>
+                <th style="width:130px; text-align:right">Actions</th>
+            </tr>
+        </thead>
+        <tbody id="oc-tbody">
+            @foreach (var (col, i) in Model.Columns.Select((c, i) => (c, i)))
+            {
+                var typeClass = col.ColumnType.ToLower() switch {
+                    "text"    => "type-text",
+                    "date"    => "type-date",
+                    "number"  => "type-number",
+                    "boolean" => "type-boolean",
+                    "lookup"  => "type-lookup",
+                    _         => "type-other"
+                };
+                <tr data-colid="@col.OutputColumnId"
+                    data-colname="@col.OutputColumnName"
+                    data-coltype="@col.ColumnType"
+                    data-srcfield="@(col.SourceField ?? "")"
+                    data-sortorder="@col.SortOrder"
+                    class="oc-row">
+                    <td><span class="oc-drag" title="Drag to reorder">⠿</span></td>
+                    <td><span class="oc-row-num">@(i + 1)</span></td>
+                    <td>
+                        <button type="button" class="oc-col-link" onclick="openEditColumn(@col.OutputColumnId)">
+                            @col.OutputColumnName
+                        </button>
+                        @{
+                            var srcName = (col.SourceField ?? "").Trim();
+                            if (srcName.StartsWith("{src.") && srcName.EndsWith("}")) { srcName = srcName.Substring(5, srcName.Length - 6); }
+                            var sameName = string.Equals(srcName.Replace(" ", ""), col.OutputColumnName.Replace(" ", ""), StringComparison.OrdinalIgnoreCase);
+                        }
+                        @if (srcName.Length > 0 && !sameName)
+                        {
+                            <span class="oc-renamed">renamed from @srcName</span>
+                        }
+                    </td>
+                    <td><span class="oc-type-badge @typeClass">@col.ColumnType</span></td>
+                    <td>
+                        @if (!string.IsNullOrEmpty(col.SourceField))
+                        {
+                            <span class="oc-src-tag">@col.SourceField</span>
+                        }
+                        else
+                        {
+                            <span style="color:var(--text-muted);opacity:.4">—</span>
+                        }
+                    </td>
+                    <td>
+                        @if (col.Checks.Any())
+                        {
+                            foreach (var chk in col.Checks) { <span class="oc-check">@chk</span> }
+                        }
+                        else { <span class="oc-none">None</span> }
+                    </td>
+                    <td>
+                        @if (col.ConversionSteps.Any())
+                        {
+                            for (var s = 0; s < col.ConversionSteps.Count; s++)
+                            {
+                                if (s > 0) { <span class="oc-step-arrow">→</span> }
+                                <span class="oc-step">@col.ConversionSteps[s]</span>
+                            }
+                        }
+                        else { <span class="oc-none">None</span> }
+                    </td>
+                    <td>
+                        <div class="oc-actions">
+                            <button type="button" class="btn-icon" onclick="openOcMapping(@col.OutputColumnId)" title="Mapping &amp; conversion">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 8.5v7"/><path d="M8.5 6H12a3 3 0 0 1 3 3v.5"/><path d="M8.5 18H12a3 3 0 0 0 3-3v-.5"/></svg>
+                            </button>
+                            <button type="button" class="btn-icon" onclick="openEditColumn(@col.OutputColumnId)" title="Edit">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                            </button>
+                            <button type="button" class="btn-icon icon-danger"
+                                    onclick="deleteOcColumn(@col.OutputColumnId, @Json.Serialize(col.OutputColumnName))" title="Delete">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
