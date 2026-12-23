@@ -49,3 +49,4 @@ E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Web\obj\Debug\net8.0\ref
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Web\obj\Debug\net8.0\CDIM.Web.pdb
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Web\obj\Debug\net8.0\CDIM.Web.genruntimeconfig.cache
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Web\obj\Debug\net8.0\ref\CDIM.Web.dll
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Web\obj\Debug\net8.0\CDIM.Web.sourcelink.json

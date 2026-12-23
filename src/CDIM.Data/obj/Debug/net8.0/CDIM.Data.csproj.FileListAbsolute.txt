@@ -13,3 +13,4 @@ E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\CD
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\refint\CDIM.Data.dll
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\CDIM.Data.pdb
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\ref\CDIM.Data.dll
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Data\obj\Debug\net8.0\CDIM.Data.sourcelink.json

@@ -237,23 +237,29 @@ public class DashboardService : IDashboardService
 
         var ids = runs.Select(r => r.FileRunId).ToList();
 
-        var crit = (await conn.QueryAsync<RunCount>(
-            """
-            SELECT FileRunId, COUNT(DISTINCT RowNumber) AS N
-            FROM   ValidationErrors
-            WHERE  FileRunId IN @ids AND Severity = 'Error'
-            GROUP  BY FileRunId
-            """, new { ids })).ToDictionary(x => x.FileRunId, x => x.N);
-
-        var warn = (await conn.QueryAsync<RunCount>(
-            """
-            SELECT w.FileRunId, COUNT(DISTINCT w.RowNumber) AS N
-            FROM   ValidationErrors w
-            WHERE  w.FileRunId IN @ids AND w.Severity = 'Warning'
-              AND  NOT EXISTS (SELECT 1 FROM ValidationErrors e
-                               WHERE e.FileRunId = w.FileRunId AND e.RowNumber = w.RowNumber AND e.Severity = 'Error')
-            GROUP  BY w.FileRunId
-            """, new { ids })).ToDictionary(x => x.FileRunId, x => x.N);
+        await EnsureIssueIndexAsync(conn);
+        // one pass over ValidationErrors (per row: has an error? has a warning?) instead of a correlated sub-query per row
+        var need = ids.Where(i => !RowCounts.ContainsKey(i)).ToList();
+        if (need.Count > 0)
+        {
+            var fresh = (await conn.QueryAsync<(int FileRunId, int Crit, int WarnOnly)>(
+                """
+                SELECT FileRunId,
+                       CAST(COALESCE(SUM(HasErr), 0) AS SIGNED) AS Crit,
+                       CAST(COALESCE(SUM(CASE WHEN HasErr = 0 AND HasWarn = 1 THEN 1 ELSE 0 END), 0) AS SIGNED) AS WarnOnly
+                FROM  (SELECT FileRunId, RowNumber,
+                              MAX(Severity = 'Error')   AS HasErr,
+                              MAX(Severity = 'Warning') AS HasWarn
+                       FROM   ValidationErrors
+                       WHERE  FileRunId IN @need
+                       GROUP  BY FileRunId, RowNumber) r
+                GROUP  BY FileRunId
+                """, new { need })).ToList();
+            foreach (var id in need) RowCounts[id] = (0, 0);
+            foreach (var x in fresh) RowCounts[x.FileRunId] = (x.Crit, x.WarnOnly);
+        }
+        var crit = ids.ToDictionary(i => i, i => RowCounts[i].Crit);
+        var warn = ids.ToDictionary(i => i, i => RowCounts[i].WarnOnly);
 
         var now = DateTime.UtcNow;
         return runs.Select(r =>
@@ -303,6 +309,31 @@ public class DashboardService : IDashboardService
         ["LKP-008"]  = "Value not found in lookup table",
     };
 
+    // Row counts and rule totals of a processed file never change, so they are worked out once per file and kept in memory.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, (int Crit, int WarnOnly)> RowCounts = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, List<RuleIssue>> RuleCache = new();
+
+    // Covering index for the per-row / per-rule counts. Built once, in the background, so no screen waits for it.
+    private static int _issueIndexState;
+    private Task EnsureIssueIndexAsync(System.Data.IDbConnection conn)
+    {
+        if (System.Threading.Interlocked.Exchange(ref _issueIndexState, 1) != 0) return Task.CompletedTask;
+        var db = _db;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var c = await db.CreateAsync();
+                var exists = await c.ExecuteScalarAsync<int>(
+                    "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'ValidationErrors' AND index_name = 'IX_VE_Run_Row_Sev'");
+                if (exists == 0)
+                    await c.ExecuteAsync("CREATE INDEX IX_VE_Run_Row_Sev ON ValidationErrors (FileRunId, RowNumber, Severity, RuleCode)");
+            }
+            catch { /* the screens still work without the index, just slower */ }
+        });
+        return Task.CompletedTask;
+    }
+
     public async Task<ActivityDetailData?> GetActivityDetailAsync(int fileRunId)
     {
         using var conn = await _db.CreateAsync();
@@ -334,42 +365,54 @@ public class DashboardService : IDashboardService
             TotalRows   = run.RecordCount,
         };
 
-        data.CriticalRows = await conn.ExecuteScalarAsync<int>(
-            "SELECT COUNT(DISTINCT RowNumber) FROM ValidationErrors WHERE FileRunId = @Id AND Severity = 'Error'",
-            new { Id = fileRunId });
-
-        data.WarningOnlyRows = await conn.ExecuteScalarAsync<int>(
-            """
-            SELECT COUNT(DISTINCT w.RowNumber) FROM ValidationErrors w
-            WHERE  w.FileRunId = @Id AND w.Severity = 'Warning'
-              AND  NOT EXISTS (SELECT 1 FROM ValidationErrors e
-                               WHERE e.FileRunId = w.FileRunId AND e.RowNumber = w.RowNumber AND e.Severity = 'Error')
-            """, new { Id = fileRunId });
-
-        var aggs = await conn.QueryAsync<RuleAgg>(
-            """
-            SELECT COALESCE(ve.RuleCode, '—') AS Code, ve.Severity, MIN(ve.FieldName) AS Field,
-                   COUNT(DISTINCT ve.RowNumber) AS RowTotal,
-                   MIN(pr.RuleName) AS RuleName, MIN(pr.Description) AS Description, MIN(ve.Message) AS Message
-            FROM   ValidationErrors ve
-            LEFT   JOIN PackageValidationRules pr
-                   ON pr.ClientPackageId = @Pkg AND pr.RuleKey = ve.RuleCode COLLATE utf8mb4_unicode_ci
-            WHERE  ve.FileRunId = @Id
-            GROUP  BY COALESCE(ve.RuleCode, '—'), ve.Severity
-            """, new { Id = fileRunId, Pkg = run.ClientPackageId ?? 0 });
-
-        data.Rules = aggs.Select(a => new RuleIssue
+        await EnsureIssueIndexAsync(conn);
+        if (!RowCounts.TryGetValue(fileRunId, out var rowCounts))
         {
-            Code        = a.Code ?? "—",
-            Severity    = a.Severity == "Warning" ? "Warning" : "Critical",
-            Field       = a.Field ?? string.Empty,
-            Rows        = a.RowTotal,
-            Description = !string.IsNullOrWhiteSpace(a.Description) ? a.Description!
-                        : !string.IsNullOrWhiteSpace(a.RuleName) ? a.RuleName!
-                        : BuiltInRules.TryGetValue(a.Code ?? "", out var b) ? b
-                        : a.Message ?? string.Empty,
-        })
-        .OrderBy(r => r.Severity == "Critical" ? 0 : 1).ThenByDescending(r => r.Rows).ToList();
+            rowCounts = await conn.QuerySingleAsync<(int Crit, int WarnOnly)>(
+                """
+                SELECT CAST(COALESCE(SUM(HasErr), 0) AS SIGNED) AS Crit,
+                       CAST(COALESCE(SUM(CASE WHEN HasErr = 0 AND HasWarn = 1 THEN 1 ELSE 0 END), 0) AS SIGNED) AS WarnOnly
+                FROM  (SELECT MAX(Severity = 'Error') AS HasErr, MAX(Severity = 'Warning') AS HasWarn
+                       FROM   ValidationErrors WHERE FileRunId = @Id GROUP BY RowNumber) r
+                """, new { Id = fileRunId });
+            RowCounts[fileRunId] = rowCounts;
+        }
+        data.CriticalRows   = rowCounts.Crit;
+        data.WarningOnlyRows = rowCounts.WarnOnly;
+
+        if (RuleCache.TryGetValue(fileRunId, out var cachedRules)) data.Rules = cachedRules;
+        else
+        {
+            var aggs = await conn.QueryAsync<RuleAgg>(
+                """
+                SELECT COALESCE(a.RuleCode, '—') AS Code, a.Severity, a.Field, a.RowTotal,
+                       pr.RuleName, pr.Description, a.Message
+                FROM  (SELECT RuleCode, Severity, MIN(FieldName) AS Field,
+                              COUNT(DISTINCT RowNumber) AS RowTotal, MIN(Message) AS Message
+                       FROM   ValidationErrors
+                       WHERE  FileRunId = @Id
+                       GROUP  BY RuleCode, Severity) a
+                LEFT  JOIN (SELECT RuleKey, MIN(RuleName) AS RuleName, MIN(Description) AS Description
+                            FROM   PackageValidationRules
+                            WHERE  ClientPackageId = @Pkg
+                            GROUP  BY RuleKey) pr
+                       ON pr.RuleKey = a.RuleCode COLLATE utf8mb4_unicode_ci
+                """, new { Id = fileRunId, Pkg = run.ClientPackageId ?? 0 });
+
+            data.Rules = aggs.Select(a => new RuleIssue
+            {
+                Code        = a.Code ?? "—",
+                Severity    = a.Severity == "Warning" ? "Warning" : "Critical",
+                Field       = a.Field ?? string.Empty,
+                Rows        = a.RowTotal,
+                Description = !string.IsNullOrWhiteSpace(a.Description) ? a.Description!
+                            : !string.IsNullOrWhiteSpace(a.RuleName) ? a.RuleName!
+                            : BuiltInRules.TryGetValue(a.Code ?? "", out var b) ? b
+                            : a.Message ?? string.Empty,
+            })
+            .OrderBy(r => r.Severity == "Critical" ? 0 : 1).ThenByDescending(r => r.Rows).ToList();
+            RuleCache[fileRunId] = data.Rules;
+        }
 
         data.HeldSince = await conn.ExecuteScalarAsync<DateTime?>(
             "SELECT MIN(CreatedAt) FROM ApprovalRecords WHERE FileRunId = @Id", new { Id = fileRunId });

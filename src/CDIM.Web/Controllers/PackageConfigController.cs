@@ -5,6 +5,9 @@ using CDIM.Core.Models;
 using CDIM.Core.Interfaces.Services;
 using System.Net.Sockets;
 using System.Text.Json;
+using System.Text;
+using ClosedXML.Excel;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace CDIM.Web.Controllers;
 
@@ -20,6 +23,8 @@ public class PackageConfigController : Controller
     private readonly IPackageHistoryService           _history;
     private readonly ISftpTestService                 _sftpTest;
     private readonly IPickupService                   _pickup;
+    private readonly ICensusProcessingService         _proc;
+    private readonly IMemoryCache                     _cache;
 
     public PackageConfigController(
         ILogger<PackageConfigController> logger,
@@ -30,7 +35,9 @@ public class PackageConfigController : Controller
         IClientService                   clientSvc,
         IPackageHistoryService           history,
         ISftpTestService                 sftpTest,
-        IPickupService                   pickup)
+        IPickupService                   pickup,
+        ICensusProcessingService         proc,
+        IMemoryCache                     cache)
     {
         _logger         = logger;
         _packageService = packageService;
@@ -41,6 +48,8 @@ public class PackageConfigController : Controller
         _history        = history;
         _sftpTest       = sftpTest;
         _pickup         = pickup;
+        _proc           = proc;
+        _cache          = cache;
     }
 
     // Client dropdown on Package Settings: all active clients (plus the package's current client if inactive)
@@ -275,6 +284,20 @@ public class PackageConfigController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Save(PackageConfigDetailViewModel vm)
     {
+        // ASP.NET treats every non-nullable text property as "required" (e.g. "The ClientName field is required."
+        // for fields the user never types into). The real rules are checked below by ValidatePackageSettings,
+        // so those automatic messages are dropped; Package Name keeps its own [Required].
+        foreach (var key in ModelState.Keys.ToList())
+        {
+            if (key == nameof(vm.PackageName)) continue;
+            var entry = ModelState[key];
+            if (entry != null && entry.Errors.Count > 0 && entry.Errors.All(e => e.ErrorMessage.EndsWith(" field is required.", StringComparison.Ordinal)))
+            {
+                entry.Errors.Clear();
+                entry.ValidationState = Microsoft.AspNetCore.Mvc.ModelBinding.ModelValidationState.Valid;   // Valid (not Unvalidated) so ModelState.IsValid stays true
+            }
+        }
+
         if (vm.ClientId <= 0)
             ModelState.AddModelError(nameof(vm.ClientId), "Please select a client.");
         ValidatePackageSettings(vm);
@@ -529,6 +552,191 @@ public class PackageConfigController : Controller
                 modified = e.Modified.ToString("yyyy-MM-dd HH:mm")
             })
         });
+    }
+
+    // ═════════════════════════════════════════════════════════════════════
+    //  Test Run tab — runs checks/rules/conversions on a sample file.
+    //  Nothing is saved, delivered or notified.
+    // ═════════════════════════════════════════════════════════════════════
+
+    private sealed class TestTable { public List<string> Headers = new(); public List<string[]> Rows = new(); }
+
+    private static TestTable ReadTestTable(byte[] bytes, string fileName)
+    {
+        var t = new TestTable();
+        if (bytes.Length == 0) return t;
+        if (fileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+        {
+            var text = Encoding.UTF8.GetString(bytes).TrimStart('\ufeff');
+            var rows = new List<List<string>>(); var row = new List<string>(); var sb = new StringBuilder(); bool q = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (q) { if (c == '"') { if (i + 1 < text.Length && text[i + 1] == '"') { sb.Append('"'); i++; } else q = false; } else sb.Append(c); }
+                else if (c == '"') q = true;
+                else if (c == ',') { row.Add(sb.ToString()); sb.Clear(); }
+                else if (c == '\n' || c == '\r') { if (c == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++; row.Add(sb.ToString()); sb.Clear(); rows.Add(row); row = new List<string>(); }
+                else sb.Append(c);
+            }
+            if (sb.Length > 0 || row.Count > 0) { row.Add(sb.ToString()); rows.Add(row); }
+            if (rows.Count == 0) return t;
+            t.Headers = rows[0].Select(h => h.Trim()).ToList();
+            foreach (var r in rows.Skip(1)) { if (r.All(string.IsNullOrWhiteSpace)) continue; var a = new string[t.Headers.Count]; for (int i = 0; i < a.Length; i++) a[i] = i < r.Count ? r[i] : string.Empty; t.Rows.Add(a); }
+            return t;
+        }
+        using var ms = new MemoryStream(bytes);
+        using var wb = new XLWorkbook(ms);
+        var ws = wb.Worksheets.First();
+        var used = ws.RangeUsed();
+        if (used == null) return t;
+        int first = used.FirstRow().RowNumber(), last = used.LastRow().RowNumber();
+        int c1 = used.FirstColumn().ColumnNumber(), c2 = used.LastColumn().ColumnNumber();
+        for (int c = c1; c <= c2; c++) t.Headers.Add(ws.Cell(first, c).GetFormattedString().Trim());
+        for (int r = first + 1; r <= last; r++)
+        {
+            var a = new string[t.Headers.Count]; bool any = false;
+            for (int c = c1; c <= c2; c++) { var v = ws.Cell(r, c).GetFormattedString(); a[c - c1] = v; if (!string.IsNullOrWhiteSpace(v)) any = true; }
+            if (any) t.Rows.Add(a);
+        }
+        return t;
+    }
+
+    private static string TestMarkSpaces(string v) => (v ?? string.Empty).Replace(' ', '·');
+
+    // POST /PackageConfig/RunTest
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(100_000_000)]
+    public async Task<IActionResult> RunTest(int clientPackageId, IFormFile? file, IFormFile? expected)
+    {
+        if (file == null || file.Length == 0)
+            return Json(new { success = false, message = "Choose a sample file to test." });
+        try
+        {
+            byte[] src;
+            using (var ms = new MemoryStream()) { await file.CopyToAsync(ms); src = ms.ToArray(); }
+
+            ProcessingResult res;
+            using (var ps = new MemoryStream(src))
+                res = await _proc.ProcessAsync(ps, file.FileName, clientPackageId);
+
+            int total = res.TotalRecords;
+            var bad  = res.Errors.Where(e => string.Equals(e.Severity, "Error", StringComparison.OrdinalIgnoreCase)).Select(e => e.Row).ToHashSet();
+            var warn = res.Errors.Where(e => !string.Equals(e.Severity, "Error", StringComparison.OrdinalIgnoreCase)).Select(e => e.Row).ToHashSet();
+            warn.ExceptWith(bad);
+            int critical = bad.Count, warnOnly = warn.Count, clean = Math.Max(0, total - critical - warnOnly);
+            double Pct(int n) => total == 0 ? 0 : Math.Round(n * 100.0 / total, 1);
+
+            TestTable srcT; try { srcT = ReadTestTable(src, file.FileName); } catch { srcT = new TestTable(); }
+            TestTable outT; try { outT = ReadTestTable(res.ScrubbedFileBytes, res.ScrubbedFileName ?? "out.xlsx"); } catch { outT = new TestTable(); }
+
+            // issues grouped by rule
+            var issues = res.Errors.GroupBy(e => new { e.RuleCode, e.Severity }).Select(g =>
+            {
+                var rr = res.RuleResults.FirstOrDefault(x => x.RuleCode == g.Key.RuleCode);
+                int rows = g.Select(x => x.Row).Distinct().Count();
+                return new
+                {
+                    code = g.Key.RuleCode,
+                    description = !string.IsNullOrWhiteSpace(rr?.RuleName) ? rr!.RuleName : g.First().Message,
+                    severity = string.Equals(g.Key.Severity, "Error", StringComparison.OrdinalIgnoreCase) ? "Critical" : "Warning",
+                    rows,
+                    pct = Pct(rows)
+                };
+            }).OrderByDescending(x => x.severity == "Critical").ThenByDescending(x => x.rows).ToList();
+            int passedRules = res.RuleResults.Count(r => string.Equals(r.Status, "Pass", StringComparison.OrdinalIgnoreCase));
+
+            // output preview: fields whose value was converted, from the first data row
+            var preview = new List<object>();
+            if (srcT.Rows.Count > 0 && outT.Rows.Count > 0)
+            {
+                var sr = srcT.Rows[0]; var orow = outT.Rows[0];
+                for (int i = 0; i < outT.Headers.Count && preview.Count < 8; i++)
+                {
+                    int si = srcT.Headers.FindIndex(h => string.Equals(h, outT.Headers[i], StringComparison.OrdinalIgnoreCase));
+                    if (si < 0) continue;
+                    if (sr[si] != orow[i]) preview.Add(new { field = outT.Headers[i], received = TestMarkSpaces(sr[si]), written = orow[i] });
+                }
+                if (preview.Count == 0)
+                    for (int i = 0; i < outT.Headers.Count && preview.Count < 5; i++)
+                    { int si = srcT.Headers.FindIndex(h => string.Equals(h, outT.Headers[i], StringComparison.OrdinalIgnoreCase)); if (si >= 0) preview.Add(new { field = outT.Headers[i], received = TestMarkSpaces(sr[si]), written = orow[i] }); }
+            }
+
+            // comparison with the hand-scrubbed file
+            object? compare = null;
+            if (expected != null && expected.Length > 0)
+            {
+                byte[] eb; using (var ms = new MemoryStream()) { await expected.CopyToAsync(ms); eb = ms.ToArray(); }
+                var expT = ReadTestTable(eb, expected.FileName);
+                int n = Math.Min(outT.Rows.Count, expT.Rows.Count), identical = 0, trimOnly = 0, other = 0;
+                var trimCols = new Dictionary<string, int>(); var otherCols = new Dictionary<string, int>();
+                var map = new List<(int o, int e, string h)>();
+                for (int i = 0; i < outT.Headers.Count; i++)
+                { int ei = expT.Headers.FindIndex(h => string.Equals(h, outT.Headers[i], StringComparison.OrdinalIgnoreCase)); if (ei >= 0) map.Add((i, ei, outT.Headers[i])); }
+                for (int r = 0; r < n; r++)
+                {
+                    bool anyTrim = false, anyOther = false;
+                    foreach (var (o, e, h) in map)
+                    {
+                        string a = outT.Rows[r][o] ?? string.Empty, b = expT.Rows[r][e] ?? string.Empty;
+                        if (a == b) continue;
+                        if (a.Trim() == b.Trim()) { anyTrim = true; trimCols[h] = trimCols.GetValueOrDefault(h) + 1; }
+                        else { anyOther = true; otherCols[h] = otherCols.GetValueOrDefault(h) + 1; }
+                    }
+                    if (anyOther) other++; else if (anyTrim) trimOnly++; else identical++;
+                }
+                string Cols(Dictionary<string, int> d) => string.Join(" · ", d.OrderByDescending(x => x.Value).Select(x => x.Key + " " + x.Value));
+                compare = new
+                {
+                    fileName = expected.FileName,
+                    identical, trimOnly, other,
+                    ourRows = outT.Rows.Count, theirRows = expT.Rows.Count,
+                    trimColumns = Cols(trimCols), otherColumns = Cols(otherCols),
+                    passed = other == 0 && outT.Rows.Count == expT.Rows.Count
+                };
+            }
+
+            var token = Guid.NewGuid().ToString("N");
+            _cache.Set("pkgtest_" + token, res, TimeSpan.FromMinutes(30));
+            _logger.LogInformation("Test run on package {Pkg} by {User}: {Rows} rows, {Crit} critical", clientPackageId, User.Identity?.Name, total, critical);
+
+            return Json(new
+            {
+                success = true, token,
+                testedAt = DateTime.Now.ToString("MMM d, yyyy HH:mm"),
+                testedBy = User.Identity?.Name ?? string.Empty,
+                fileName = file.FileName,
+                total, clean, cleanPct = Pct(clean), warnOnly, warnPct = Pct(warnOnly), critical, critPct = Pct(critical),
+                columns = srcT.Headers.Count,
+                passedRules, issues, preview, compare,
+                hasWarnings = res.Errors.Count > 0, hasOutput = res.ScrubbedFileBytes.Length > 0
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Test run failed for package {Pkg}", clientPackageId);
+            return Json(new { success = false, message = "The test could not run: " + ex.Message });
+        }
+    }
+
+    // GET /PackageConfig/DownloadTest?token=…&kind=warnings|sample
+    [HttpGet]
+    public IActionResult DownloadTest(string token, string kind)
+    {
+        if (!_cache.TryGetValue<ProcessingResult>("pkgtest_" + token, out var res) || res == null)
+            return Content("This test result has expired. Run the test again.");
+        if (kind == "sample")
+            return File(res.ScrubbedFileBytes, res.ScrubbedContentType, "Sample-" + (string.IsNullOrWhiteSpace(res.ScrubbedFileName) ? "output.xlsx" : res.ScrubbedFileName));
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Warning Rows");
+        string[] h = { "Row", "Employee", "Rule", "Severity", "Field", "Message" };
+        for (int i = 0; i < h.Length; i++) { ws.Cell(1, i + 1).Value = h[i]; ws.Cell(1, i + 1).Style.Font.Bold = true; }
+        int r = 2;
+        foreach (var e in res.Errors.OrderBy(x => x.Row))
+        { ws.Cell(r, 1).Value = e.Row; ws.Cell(r, 2).Value = e.Employee; ws.Cell(r, 3).Value = e.RuleCode; ws.Cell(r, 4).Value = e.Severity; ws.Cell(r, 5).Value = e.Field; ws.Cell(r, 6).Value = e.Message; r++; }
+        ws.Columns().AdjustToContents();
+        using var ms = new MemoryStream(); wb.SaveAs(ms);
+        return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Test-Warning-Rows.xlsx");
     }
 
     // POST /PackageConfig/TestConnection

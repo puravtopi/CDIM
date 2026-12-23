@@ -11,9 +11,14 @@ public class AuthController : Controller
 {
     private readonly IUserService            _userService;
     private readonly ILogger<AuthController> _logger;
+    private readonly IPasswordResetService  _passwordReset;
+    private readonly IConfiguration          _config;
 
-    public AuthController(IUserService userService, ILogger<AuthController> logger)
+    public AuthController(IUserService userService, ILogger<AuthController> logger,
+                          IPasswordResetService passwordReset, IConfiguration config)
     {
+        _passwordReset = passwordReset;
+        _config        = config;
         _userService = userService;
         _logger      = logger;
     }
@@ -96,6 +101,57 @@ public class AuthController : Controller
     public async Task<IActionResult> LogoutGet()
     {
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return RedirectToAction("Login");
+    }
+
+    // ── GET/POST /Auth/ForgotPassword  (sends the reset link) ─────────────────
+    [HttpGet]
+    public IActionResult ForgotPassword() =>
+        User.Identity?.IsAuthenticated == true ? RedirectToAction("Index", "Dashboard") : View(new ForgotPasswordViewModel());
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
+    {
+        if (!ModelState.IsValid) return View(model);
+
+        // the link points at the configured public address when there is one, otherwise at this request
+        var baseUrl = _config["Email:ResetBaseUrl"];
+        if (string.IsNullOrWhiteSpace(baseUrl)) baseUrl = $"{Request.Scheme}://{Request.Host}";
+
+        await _passwordReset.RequestResetAsync(model.Email, baseUrl, HttpContext.Connection.RemoteIpAddress?.ToString());
+
+        // same answer whether or not the address has an account
+        model.Sent = true;
+        return View(model);
+    }
+
+    // ── GET/POST /Auth/ResetPassword  (the link from the e-mail) ──────────────
+    [HttpGet]
+    public async Task<IActionResult> ResetPassword(string? token)
+    {
+        var info = await _passwordReset.ValidateTokenAsync(token ?? string.Empty);
+        return View(new ResetPasswordViewModel { Token = token ?? string.Empty, LinkValid = info.Valid, MaskedEmail = info.MaskedEmail });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
+    {
+        var info = await _passwordReset.ValidateTokenAsync(model.Token);
+        model.LinkValid   = info.Valid;
+        model.MaskedEmail = info.MaskedEmail;
+        if (!info.Valid) return View(model);
+        if (!ModelState.IsValid) return View(model);
+
+        var result = await _passwordReset.ResetPasswordAsync(model.Token, model.Password);
+        if (!result.Success)
+        {
+            ModelState.AddModelError(string.Empty, result.Message);
+            return View(model);
+        }
+
+        TempData["Success"] = result.Message;
         return RedirectToAction("Login");
     }
 

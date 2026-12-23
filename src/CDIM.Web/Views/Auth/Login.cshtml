@@ -52,6 +52,11 @@
                 </div>
             }
 
+            @if (TempData["Success"] is string resetOk)
+            {
+                <div class="alert success" style="margin-bottom:16px">@resetOk</div>
+            }
+
             <form asp-action="Login" method="post">
                 @Html.AntiForgeryToken()
                 <input type="hidden" asp-for="ReturnUrl" />
@@ -78,6 +83,10 @@
                     Sign In
                 </button>
             </form>
+
+            <p style="font-size:13px;color:var(--text-muted);text-align:center;margin-top:14px">
+                Forgot your password? <a asp-action="ForgotPassword" style="color:var(--primary);font-weight:600">Reset it</a>
+            </p>
 
             <div class="divider"></div>
             <p style="font-size:12px;color:var(--text-muted);text-align:center">

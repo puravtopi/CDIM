@@ -103,8 +103,10 @@ public class CensusProcessingService : ICensusProcessingService
         Stream    fileStream,
         string    originalFileName,
         int       clientPackageId,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IProgress<int>? progress = null)
     {
+        progress?.Report(1);
         var allRules = (await _ruleService.GetRulesAsync(clientPackageId))
                        .Where(r => r.IsActive)
                        .OrderBy(r => r.SortOrder)
@@ -168,7 +170,7 @@ public class CensusProcessingService : ICensusProcessingService
         var colMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (int c = 1; c <= lastCol; c++)
         {
-            var h = headerRow.Cell(c).GetString().Trim();
+            var h = SafeCellText(headerRow.Cell(c));
             if (!string.IsNullOrEmpty(h))
                 colMap[h] = c;
         }
@@ -189,21 +191,23 @@ public class CensusProcessingService : ICensusProcessingService
                 fieldName = mappedSrc;
 
             if (colMap.TryGetValue(fieldName, out int col))
-                return row.Cell(col).GetString().Trim();
+                return SafeCellText(row.Cell(col));
 
             if (ColumnAliases.TryGetValue(fieldName, out var aliases))
                 foreach (var alias in aliases)
                     if (colMap.TryGetValue(alias, out col))
-                        return row.Cell(col).GetString().Trim();
+                        return SafeCellText(row.Cell(col));
 
             // Partial / substring match as last resort
             foreach (var key in colMap.Keys)
                 if (key.Contains(fieldName, StringComparison.OrdinalIgnoreCase) ||
                     fieldName.Contains(key, StringComparison.OrdinalIgnoreCase))
-                    return row.Cell(colMap[key]).GetString().Trim();
+                    return SafeCellText(row.Cell(colMap[key]));
 
             return string.Empty;
         }
+
+        progress?.Report(5);
 
         // ── 2. Run validation row by row ─────────────────────────────────────
         var errors         = new List<ProcessingError>();
@@ -216,6 +220,7 @@ public class CensusProcessingService : ICensusProcessingService
         {
             var row     = ws.Row(rowIdx);
             int dataRow = rowIdx - 1;
+            if (progress != null && (rowIdx & 255) == 0) progress.Report(5 + (int)(80L * rowIdx / Math.Max(1, lastDataRow)));
 
             var firstName = GetCell(row, "First Name");
             var lastName  = GetCell(row, "Last Name");
@@ -336,6 +341,8 @@ public class CensusProcessingService : ICensusProcessingService
             }
         }
 
+        progress?.Report(85);
+
         // ── 3. Build rule-result summary ─────────────────────────────────────
         var ruleResults = allRules.Select(r => new RuleCheckResult
         {
@@ -378,6 +385,8 @@ public class CensusProcessingService : ICensusProcessingService
             errors.Count(e => e.Severity == "Error"),
             errors.Count(e => e.Severity == "Warning"));
 
+        progress?.Report(88);
+
         // ── 4. Generate output files ─────────────────────────────────────────
         // Package Settings > Output File: file name pattern, format (Excel / CSV) and sheet name
         ClientPackage? outPkg = null;
@@ -395,6 +404,7 @@ public class CensusProcessingService : ICensusProcessingService
         var baseName   = Path.GetFileNameWithoutExtension(originalFileName);
         var dateSuffix = DateTime.Today.ToString("yyyyMMdd");
 
+        progress?.Report(96);
         return new ProcessingResult
         {
             TotalRecords      = totalRows,
@@ -499,7 +509,7 @@ public class CensusProcessingService : ICensusProcessingService
         for (int r = 1; r <= lastRow; r++)
         {
             var parts = new string[lastCol];
-            for (int c = 1; c <= lastCol; c++) parts[c - 1] = Q(ws.Cell(r, c).GetFormattedString());
+            for (int c = 1; c <= lastCol; c++) parts[c - 1] = Q(SafeCellText(ws.Cell(r, c), false));
             sb.Append(string.Join(",", parts)).Append("\r\n");
         }
         return new UTF8Encoding(false).GetBytes(sb.ToString());
@@ -845,7 +855,7 @@ public class CensusProcessingService : ICensusProcessingService
         badWs.Cell(1, 1).Value = "Row No";
         badWs.Cell(1, 2).Value = "Result";
         badWs.Cell(1, 3).Value = "Issues";
-        for (int c = 1; c <= srcCols; c++) badWs.Cell(1, c + 3).Value = ws.Cell(1, c).GetString();
+        for (int c = 1; c <= srcCols; c++) badWs.Cell(1, c + 3).Value = SafeCellText(ws.Cell(1, c));
         var bh = badWs.Range(1, 1, 1, srcCols + 3);
         bh.Style.Font.Bold = true;
         bh.Style.Fill.BackgroundColor = XLColor.FromHtml("#2C3E50");
@@ -861,7 +871,7 @@ public class CensusProcessingService : ICensusProcessingService
             badWs.Cell(badRow, 2).Value = isErr ? "Rejected" : "Passed with warnings";
             badWs.Cell(badRow, 3).Value = string.Join(" | ", grp.Select(e => $"{e.RuleCode}: {e.Message}"));
             for (int c = 1; c <= srcCols; c++)
-                badWs.Cell(badRow, c + 3).Value = ws.Cell(srcRowIdx, c).GetString();
+                badWs.Cell(badRow, c + 3).Value = SafeCellText(ws.Cell(srcRowIdx, c));
             badWs.Range(badRow, 1, badRow, srcCols + 3).Style.Fill.BackgroundColor =
                 isErr ? XLColor.FromHtml("#FDECEA") : XLColor.FromHtml("#FFF8E1");
             badRow++;
@@ -873,6 +883,26 @@ public class CensusProcessingService : ICensusProcessingService
         using var ms = new MemoryStream();
         outWb.SaveAs(ms);
         return ms.ToArray();
+    }
+
+    // Reads a cell as text. A date-formatted cell holding a number that is not a valid date
+    // (e.g. 0, a negative number or a huge number) makes ClosedXML throw "Not a legal OleAut date";
+    // in that case the cell is read as a plain number so the value reaches the validation rules
+    // (and gets reported as an invalid date) instead of failing the whole file.
+    private static string SafeCellText(IXLCell cell, bool trim = true)
+    {
+        string text;
+        try { text = trim ? cell.GetString() : cell.GetFormattedString(); }
+        catch (Exception ex) when (ex is ArgumentException || ex is FormatException || ex is InvalidCastException || ex is OverflowException)
+        {
+            try
+            {
+                cell.Style.NumberFormat.Format = "General";   // in-memory copy only; the uploaded file is not changed
+                text = cell.GetString();
+            }
+            catch { text = string.Empty; }
+        }
+        return trim ? text.Trim() : text;
     }
 
     // ── Transformation helpers ───────────────────────────────────────────────

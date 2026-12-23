@@ -1,4 +1,5 @@
 using ClosedXML.Excel;
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
@@ -21,6 +22,13 @@ public class FileProcessingController : Controller
     private readonly IFileRunService                    _fileRunService;
     private readonly IMemoryCache                       _cache;
     private readonly IAutoApprovalService               _autoApproval;
+    private readonly IServiceScopeFactory               _scopes;
+
+    // files above this size are checked and processed in the background job (a column check would otherwise keep the user waiting)
+    private const long LargeFileBytes = 5_000_000;
+
+    // all background jobs of the running website (independent of any browser page, so they keep going when a user leaves or closes the browser)
+    private static readonly ConcurrentDictionary<string, ProcessingJob> AllJobs = new();
 
     private static readonly MemoryCacheEntryOptions CacheOpts =
         new MemoryCacheEntryOptions().SetSlidingExpiration(TimeSpan.FromMinutes(30));
@@ -34,8 +42,10 @@ public class FileProcessingController : Controller
         ISourceFieldService                sourceFieldService,
         IFileRunService                    fileRunService,
         IMemoryCache                       cache,
-        IAutoApprovalService               autoApproval)
+        IAutoApprovalService               autoApproval,
+        IServiceScopeFactory               scopes)
     {
+        _scopes             = scopes;
         _autoApproval       = autoApproval;
         _logger             = logger;
         _clientService      = clientService;
@@ -147,7 +157,8 @@ public class FileProcessingController : Controller
     // POST /FileProcessing/Upload
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequestSizeLimit(52_428_800)]  // 50 MB
+    [RequestSizeLimit(209_715_200)]  // 200 MB (large census files)
+    [RequestFormLimits(MultipartBodyLengthLimit = 209_715_200)]
     public async Task<IActionResult> Upload(UploadViewModel vm)
     {
         ViewData["Title"] = "File Processing";
@@ -166,7 +177,7 @@ public class FileProcessingController : Controller
         {
             // ── Column validation ───────────────────────────────────────────
             var sourceFields = (await _sourceFieldService.GetFieldsAsync(vm.PackageId)).ToList();
-            if (sourceFields.Count > 0)
+            if (sourceFields.Count > 0 && vm.File.Length <= LargeFileBytes)   // big files are checked in the background job instead
             {
                 List<string> fileHeaders;
                 await using (var headerStream = vm.File.OpenReadStream())
@@ -207,42 +218,218 @@ public class FileProcessingController : Controller
             }
             // ── End column validation ───────────────────────────────────────
 
-            await using var stream = vm.File.OpenReadStream();
-            var result = await _processingService.ProcessAsync(
-                stream, vm.File.FileName, vm.PackageId);
+            // ── Large files: process in the background and show the progress on its own screen ──
+            // the upload is saved to a temporary file because the request (and its stream) ends right after the redirect
+            string jobId   = Guid.NewGuid().ToString("N");
+            string jobDir  = Path.Combine(Path.GetTempPath(), "CDIM", "jobs");
+            Directory.CreateDirectory(jobDir);
+            string jobFile = Path.Combine(jobDir, jobId + Path.GetExtension(vm.File.FileName));
+            await using (var fs = System.IO.File.Create(jobFile))
+                await vm.File.CopyToAsync(fs);
 
-            // ── Persist scrubbed output file to disk ────────────────────────
-            string? outputFilePath = null;
-            if (result.ScrubbedFileBytes.Length > 0 && !string.IsNullOrEmpty(result.ScrubbedFileName))
+            var job = new ProcessingJob
             {
-                // own folder per run so two runs with the same output file name never overwrite each other
-                string outputDir = Path.Combine(Path.GetTempPath(), "CDIM", "output", Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(outputDir);
-                outputFilePath = Path.Combine(outputDir, result.ScrubbedFileName);
-                await System.IO.File.WriteAllBytesAsync(outputFilePath, result.ScrubbedFileBytes);
-            }
+                JobId = jobId, Owner = User.Identity!.Name!, FileName = vm.File.FileName,
+                ClientId = vm.ClientId, PackageId = vm.PackageId,
+                ClientName = (await _clientService.GetClientAsync(vm.ClientId))?.Name ?? string.Empty,
+                PackageName = (await _packageService.GetPackageAsync(vm.PackageId))?.PackageName ?? string.Empty,
+                StartedAt = DateTime.Now,
+                ExpectedFields = vm.File.Length > LargeFileBytes ? sourceFields.Select(f => f.FieldName).ToList() : new List<string>()
+            };
+            AllJobs[jobId] = job;
 
-            // ── Save processing result + errors to DB ───────────────────────
-            int fileRunId = await _fileRunService.SaveProcessingResultAsync(
-                vm.ClientId,
-                vm.File.FileName,
-                result,
-                User.Identity!.Name!,
-                outputFilePath,
-                vm.PackageId);
+            var scopes = _scopes; var cache = _cache; var logger = _logger;
+            _ = Task.Run(() => RunProcessingJobAsync(scopes, cache, logger, job, jobFile));
 
-            // Store result in cache keyed by a session-unique run key
-            var runKey = $"run_{User.Identity!.Name}_{Guid.NewGuid():N}";
-            _cache.Set(runKey, result, CacheOpts);
-            _cache.Set($"{runKey}_dbId", fileRunId, CacheOpts);
-
-            return RedirectToAction("Validate", new { runKey });
+            return RedirectToAction("Processing", new { jobId });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error processing file {FileName}", vm.File.FileName);
             ModelState.AddModelError("", $"Processing failed: {ex.Message}");
             return await UploadViewAsync(vm);
+        }
+    }
+
+    // ── Background processing ────────────────────────────────────────────────
+
+    // Same column check as the Upload step (missing / unexpected columns), for files checked in the background
+    private static string? HeaderMismatch(Stream stream, List<string> expected)
+    {
+        using var wb = new XLWorkbook(stream);
+        var ws = wb.Worksheets.First();
+        var fileHeaders = ws.Row(1).CellsUsed().Select(c => c.GetString().Trim()).Where(x => !string.IsNullOrEmpty(x)).ToList();
+        var expLow  = expected.Select(f => f.Trim().ToLowerInvariant()).ToHashSet();
+        var fileLow = fileHeaders.Select(h => h.ToLowerInvariant()).ToList();
+        var missing = expected.Select(f => f.Trim()).Where(n => !fileLow.Contains(n.ToLowerInvariant())).ToList();
+        var extra   = fileHeaders.Where(h => !expLow.Contains(h.ToLowerInvariant())).ToList();
+        if (missing.Count == 0 && extra.Count == 0) return null;
+        var parts = new List<string>();
+        if (missing.Count > 0) parts.Add("Missing columns: " + string.Join(", ", missing));
+        if (extra.Count > 0)   parts.Add("Unexpected columns: " + string.Join(", ", extra));
+        return "Column mismatch — the uploaded file does not match the configured source fields. " + string.Join(". ", parts) + ".";
+    }
+
+    private bool CanSee(ProcessingJob j) => j.Owner == User.Identity!.Name || User.IsInRole("Admin");
+
+    private static string PhaseOf(ProcessingJob job)
+    {
+        int p = job.Percent;
+        return job.Status != "Running" ? job.Status
+             : p < 5  ? "Reading the file"
+             : p < 85 ? "Validating rows"
+             : p < 92 ? "Building the scrubbed file"
+             : "Saving the results";
+    }
+
+    // GET /FileProcessing/Processing?jobId=xxx  — progress screen of one file
+    [HttpGet]
+    public IActionResult Processing(string jobId)
+    {
+        ViewData["Title"] = "File Processing";
+        if (!AllJobs.TryGetValue(jobId ?? string.Empty, out var job) || !CanSee(job))
+        {
+            TempData["Error"] = "This processing job was not found. It may have been cleared after a restart. Please upload the file again.";
+            return RedirectToAction("Jobs");
+        }
+        return View("Processing", job);
+    }
+
+    // GET /FileProcessing/ProcessingStatus?jobId=xxx  (AJAX, polled by the progress screen)
+    [HttpGet]
+    public IActionResult ProcessingStatus(string jobId)
+    {
+        if (!AllJobs.TryGetValue(jobId ?? string.Empty, out var job) || !CanSee(job))
+            return Json(new { status = "Missing", message = "This processing job was not found. It may have been cleared after a restart." });
+
+        return Json(new
+        {
+            status  = job.Status,            // Running | Done | Failed
+            percent = job.Status == "Done" ? 100 : Math.Min(job.Percent, 99),
+            phase   = PhaseOf(job),
+            elapsed = (int)((job.FinishedAt ?? DateTime.Now) - job.StartedAt).TotalSeconds,
+            message = job.Message,
+            redirect = job.Status == "Done" ? Url.Action("Validate", new { runKey = job.RunKey }) : null
+        });
+    }
+
+    // GET /FileProcessing/Jobs  — every file being processed (and the recent ones)
+    [HttpGet]
+    public IActionResult Jobs()
+    {
+        ViewData["Title"] = "Processing Queue";
+        return View("Jobs");
+    }
+
+    // GET /FileProcessing/JobsStatus  (AJAX)
+    [HttpGet]
+    public IActionResult JobsStatus()
+    {
+        // forget finished jobs after a day
+        foreach (var old in AllJobs.Values.Where(j => j.FinishedAt.HasValue && j.FinishedAt.Value < DateTime.Now.AddHours(-24)).ToList())
+            AllJobs.TryRemove(old.JobId, out _);
+
+        var items = AllJobs.Values.Where(CanSee).OrderByDescending(j => j.StartedAt).Select(j => new
+        {
+            jobId    = j.JobId,
+            file     = j.FileName,
+            client   = j.ClientName,
+            package  = j.PackageName,
+            owner    = j.Owner,
+            status   = j.Status,
+            percent  = j.Status == "Done" ? 100 : Math.Min(j.Percent, 99),
+            phase    = PhaseOf(j),
+            started  = j.StartedAt.ToString("MMM d, HH:mm:ss"),
+            elapsed  = (int)((j.FinishedAt ?? DateTime.Now) - j.StartedAt).TotalSeconds,
+            message  = j.Message,
+            progressUrl = Url.Action("Processing", new { jobId = j.JobId }),
+            resultUrl   = j.Status == "Done" ? Url.Action("Validate", new { runKey = j.RunKey }) : null,
+            retryUrl    = j.Status == "Failed" ? Url.Action("Upload", new { clientId = j.ClientId, packageId = j.PackageId }) : null
+        }).ToList();
+        return Json(new { running = items.Count(i => i.status == "Running"), items });
+    }
+
+    // Runs on a background thread (own DI scope / DB connection); the page that started it is already gone
+    private static async Task RunProcessingJobAsync(
+        IServiceScopeFactory scopes, IMemoryCache cache, ILogger logger, ProcessingJob job, string tempFile)
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var proc  = scope.ServiceProvider.GetRequiredService<ICensusProcessingService>();
+            var runs  = scope.ServiceProvider.GetRequiredService<IFileRunService>();
+            var notes = scope.ServiceProvider.GetRequiredService<INotificationService>();
+
+            try
+            {
+                if (job.ExpectedFields.Count > 0)
+                {
+                    string? mismatch;
+                    await using (var hs = System.IO.File.OpenRead(tempFile))
+                        mismatch = HeaderMismatch(hs, job.ExpectedFields);
+                    if (mismatch != null) throw new InvalidOperationException(mismatch);
+                }
+                job.Percent = 2;
+
+                ProcessingResult result;
+                await using (var fs = System.IO.File.OpenRead(tempFile))
+                    result = await proc.ProcessAsync(fs, job.FileName, job.PackageId, default, new JobProgress(job));
+
+                job.Percent = 96;
+                string? outputFilePath = null;
+                if (result.ScrubbedFileBytes.Length > 0 && !string.IsNullOrEmpty(result.ScrubbedFileName))
+                {
+                    string outputDir = Path.Combine(Path.GetTempPath(), "CDIM", "output", Guid.NewGuid().ToString("N"));
+                    Directory.CreateDirectory(outputDir);
+                    outputFilePath = Path.Combine(outputDir, result.ScrubbedFileName);
+                    await System.IO.File.WriteAllBytesAsync(outputFilePath, result.ScrubbedFileBytes);
+                }
+
+                job.Percent = 98;
+                int fileRunId = await runs.SaveProcessingResultAsync(
+                    job.ClientId, job.FileName, result, job.Owner, outputFilePath, job.PackageId);
+
+                // work out the Review-screen totals now, so the first click on Review in the Approval Queue is instant
+                try { await scope.ServiceProvider.GetRequiredService<IDashboardService>().GetActivityDetailAsync(fileRunId); }
+                catch (Exception ex) { logger.LogWarning(ex, "Review totals for file run {Id} could not be prepared", fileRunId); }
+
+                // the results stay available for 6 hours so the user can come back to them
+                var runKey = $"run_{job.Owner}_{Guid.NewGuid():N}";
+                var opts = new MemoryCacheEntryOptions().SetSlidingExpiration(TimeSpan.FromHours(6));
+                cache.Set(runKey, result, opts);
+                cache.Set($"{runKey}_dbId", fileRunId, opts);
+
+                job.RunKey     = runKey;
+                job.Percent    = 100;
+                job.FinishedAt = DateTime.Now;
+                job.Status     = "Done";
+                logger.LogInformation("Background processing of {File} finished in {Sec}s ({Rows} rows)",
+                    job.FileName, (int)(job.FinishedAt.Value - job.StartedAt).TotalSeconds, result.TotalRecords);
+
+                await notes.AddAsync("info", job.FileName + " finished processing",
+                    $"{result.TotalRecords:N0} rows · {result.ErrorCount:N0} errors · {result.WarningCount:N0} warnings. Open it to review and submit.",
+                    job.PackageId, fileRunId, "File processing", "/FileProcessing/Validate?runKey=" + runKey);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Background processing of {File} failed", job.FileName);
+                job.Message    = "Processing failed: " + ex.Message;
+                job.FinishedAt = DateTime.Now;
+                job.Status     = "Failed";
+                await notes.AddAsync("error", job.FileName + " could not be processed", ex.Message,
+                    job.PackageId, null, "File processing", "/FileProcessing/Jobs");
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Background processing of {File} failed", job.FileName);
+            job.Message    = "Processing failed: " + ex.Message;
+            job.FinishedAt = DateTime.Now;
+            job.Status     = "Failed";
+        }
+        finally
+        {
+            try { System.IO.File.Delete(tempFile); } catch { /* temp file only */ }
         }
     }
 
@@ -350,6 +537,10 @@ public class FileProcessingController : Controller
             _logger.LogInformation(
                 "FileRun {FileRunId} submitted for approval by {User}", fileRunId, User.Identity?.Name);
 
+            // submitted: this file is no longer in the Processing Queue
+            foreach (var done in AllJobs.Values.Where(j => j.RunKey == runKey).ToList())
+                AllJobs.TryRemove(done.JobId, out _);
+
             // no errors and no warnings: approved directly and the scrubbed file is saved to the Output Folder
             if (_cache.TryGetValue<ProcessingResult>(runKey, out var pr) && pr != null)
             {
@@ -370,4 +561,30 @@ public class FileProcessingController : Controller
         TempData["Success"] = "File submitted for approval.";
         return RedirectToAction("Index", "Approval");
     }
+}
+
+/// <summary>State of one background file-processing job (kept in memory while it runs).</summary>
+public class ProcessingJob
+{
+    public string    JobId       { get; set; } = string.Empty;
+    public string    Owner       { get; set; } = string.Empty;
+    public string    FileName    { get; set; } = string.Empty;
+    public string    ClientName  { get; set; } = string.Empty;
+    public string    PackageName { get; set; } = string.Empty;
+    public int       ClientId    { get; set; }
+    public int       PackageId   { get; set; }
+    public DateTime  StartedAt   { get; set; }
+    public DateTime? FinishedAt  { get; set; }
+    public volatile string Status = "Running";      // Running | Done | Failed
+    public volatile int    Percent;
+    public List<string> ExpectedFields { get; set; } = new();   // source columns to verify (large files only)
+    public string?   RunKey      { get; set; }
+    public string    Message     { get; set; } = string.Empty;
+}
+
+internal sealed class JobProgress : IProgress<int>
+{
+    private readonly ProcessingJob _job;
+    public JobProgress(ProcessingJob job) { _job = job; }
+    public void Report(int value) { if (value > _job.Percent) _job.Percent = value; }
 }

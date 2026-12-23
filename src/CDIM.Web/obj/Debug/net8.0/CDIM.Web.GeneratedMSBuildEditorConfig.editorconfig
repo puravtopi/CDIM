@@ -30,8 +30,16 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQXV0aFxBY2Nlc3NEZW5pZWQuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
+[E:/CMOAxis/Project/CDM Scrubbing tool/Solution/src/CDIM.Web/Views/Auth/ForgotPassword.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQXV0aFxGb3Jnb3RQYXNzd29yZC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
 [E:/CMOAxis/Project/CDM Scrubbing tool/Solution/src/CDIM.Web/Views/Auth/Login.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQXV0aFxMb2dpbi5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/CMOAxis/Project/CDM Scrubbing tool/Solution/src/CDIM.Web/Views/Auth/ResetPassword.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQXV0aFxSZXNldFBhc3N3b3JkLmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
 [E:/CMOAxis/Project/CDM Scrubbing tool/Solution/src/CDIM.Web/Views/Clients/Add.cshtml]
@@ -68,6 +76,14 @@ build_metadata.AdditionalFiles.CssScope =
 
 [E:/CMOAxis/Project/CDM Scrubbing tool/Solution/src/CDIM.Web/Views/Dashboard/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRGFzaGJvYXJkXEluZGV4LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/CMOAxis/Project/CDM Scrubbing tool/Solution/src/CDIM.Web/Views/FileProcessing/Jobs.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRmlsZVByb2Nlc3NpbmdcSm9icy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/CMOAxis/Project/CDM Scrubbing tool/Solution/src/CDIM.Web/Views/FileProcessing/Processing.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRmlsZVByb2Nlc3NpbmdcUHJvY2Vzc2luZy5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
 [E:/CMOAxis/Project/CDM Scrubbing tool/Solution/src/CDIM.Web/Views/FileProcessing/ReviewSubmit.cshtml]

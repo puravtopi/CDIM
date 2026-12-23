@@ -9,3 +9,4 @@ E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Core\obj\Debug\net8.0\CD
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Core\obj\Debug\net8.0\refint\CDIM.Core.dll
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Core\obj\Debug\net8.0\CDIM.Core.pdb
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Core\obj\Debug\net8.0\ref\CDIM.Core.dll
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Core\obj\Debug\net8.0\CDIM.Core.sourcelink.json

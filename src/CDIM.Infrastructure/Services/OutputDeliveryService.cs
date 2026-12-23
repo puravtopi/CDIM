@@ -18,12 +18,13 @@ public class OutputDeliveryService : IOutputDeliveryService
     private readonly IClientPackageService _pkgSvc;
     private readonly ISftpTestService      _sftp;
     private readonly INotificationService  _notes;
+    private readonly IPackageHistoryService _history;
     private readonly ILogger<OutputDeliveryService> _logger;
 
     public OutputDeliveryService(IFileRunService runs, IClientPackageService pkgSvc, ISftpTestService sftp,
-                                 INotificationService notes, ILogger<OutputDeliveryService> logger)
+                                 INotificationService notes, IPackageHistoryService history, ILogger<OutputDeliveryService> logger)
     {
-        _runs = runs; _pkgSvc = pkgSvc; _sftp = sftp; _notes = notes; _logger = logger;
+        _history = history; _runs = runs; _pkgSvc = pkgSvc; _sftp = sftp; _notes = notes; _logger = logger;
     }
 
     private static string Norm(string? folder)
@@ -51,6 +52,7 @@ public class OutputDeliveryService : IOutputDeliveryService
                 result.Message = message;
                 await _notes.AddAsync("error", $"Approved file #{fileRunId} was not delivered", message, pkgId, fileRunId, source,
                                       $"/Approval/Index?review={fileRunId}");
+                await _history.LogAsync(pkgId ?? 0, "System (delivery)", $"Output file NOT delivered (run #{fileRunId})", message);
                 return result;
             }
 
@@ -116,6 +118,7 @@ public class OutputDeliveryService : IOutputDeliveryService
             await _runs.MarkDeliveredAsync(fileRunId);
             await _notes.AddAsync("success", $"{name} delivered", $"Approved file #{fileRunId} was saved to {result.RemotePath} on {host}.",
                                   pkgId, fileRunId, source, $"/Approval/Index?review={fileRunId}");
+            await _history.LogAsync(pkgId ?? 0, "System (delivery)", $"Output file delivered: {name}", $"Run #{fileRunId} saved to {result.RemotePath} on {host}.");
         }
         catch (Exception ex)
         {
@@ -123,6 +126,7 @@ public class OutputDeliveryService : IOutputDeliveryService
             result.Success = false;
             result.Message = "Delivery failed: " + ex.Message;
             await _notes.AddAsync("error", $"Approved file #{fileRunId} was not delivered", ex.Message, pkgId, fileRunId, source, $"/Approval/Index?review={fileRunId}");
+            await _history.LogAsync(pkgId ?? 0, "System (delivery)", $"Output file NOT delivered (run #{fileRunId})", ex.Message);
         }
         return result;
     }

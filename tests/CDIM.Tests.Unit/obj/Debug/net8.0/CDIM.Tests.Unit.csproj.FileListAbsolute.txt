@@ -18,3 +18,4 @@ E:\CMOAxis\Project\CDM Scrubbing tool\Solution\tests\CDIM.Tests.Unit\obj\Debug\n
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\tests\CDIM.Tests.Unit\obj\Debug\net8.0\CDIM.Tests.Unit.pdb
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\tests\CDIM.Tests.Unit\obj\Debug\net8.0\CDIM.Tests.Unit.genruntimeconfig.cache
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\tests\CDIM.Tests.Unit\obj\Debug\net8.0\ref\CDIM.Tests.Unit.dll
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\tests\CDIM.Tests.Unit\obj\Debug\net8.0\CDIM.Tests.Unit.sourcelink.json

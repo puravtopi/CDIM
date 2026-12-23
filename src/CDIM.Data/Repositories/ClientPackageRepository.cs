@@ -85,9 +85,23 @@ public class ClientPackageRepository : IClientPackageRepository
     {
         const string sql = """
             INSERT INTO ClientPackages
-                (ClientId, PackageName, SftpInboundPath, SftpOutboundPath, IsDefault, IsActive)
+                (ClientId, PackageName, SftpInboundPath, SftpOutboundPath, IsDefault, IsActive,
+                 EffectiveFrom, EffectiveTo,
+                 FileType, Delimiter, HeaderRow, FileEncoding, FileNamePattern, GpgDecryption,
+                 SampleFilePath, SheetNameInbound,
+                 PickupDays, PickupTime, PickupTimeZone,
+                 SftpHost, SftpPort, SftpUsername, SftpAuthType,
+                 SftpPickupFolder, SftpArchiveFolder, SftpOutputFolder,
+                 OutputFileName, OutputFormat, OutputSheetName)
             VALUES
-                (@ClientId, @PackageName, @SftpInboundPath, @SftpOutboundPath, @IsDefault, @IsActive);
+                (@ClientId, @PackageName, @SftpInboundPath, @SftpOutboundPath, @IsDefault, @IsActive,
+                 @EffectiveFrom, @EffectiveTo,
+                 @FileType, @Delimiter, @HeaderRow, @FileEncoding, @FileNamePattern, @GpgDecryption,
+                 @SampleFilePath, @SheetNameInbound,
+                 @PickupDays, @PickupTime, @PickupTimeZone,
+                 @SftpHost, @SftpPort, @SftpUsername, @SftpAuthType,
+                 @SftpPickupFolder, @SftpArchiveFolder, @SftpOutputFolder,
+                 @OutputFileName, @OutputFormat, @OutputSheetName);
             SELECT LAST_INSERT_ID();
             """;
         using var conn = await _db.CreateAsync();

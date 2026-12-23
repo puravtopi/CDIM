@@ -12,12 +12,13 @@ public class AutoApprovalService : IAutoApprovalService
     private readonly IOutputDeliveryService _delivery;
     private readonly IDashboardService      _dashboard;
     private readonly INotificationService   _notes;
+    private readonly IPackageHistoryService _history;
     private readonly ILogger<AutoApprovalService> _logger;
 
     public AutoApprovalService(IFileRunService runs, IOutputDeliveryService delivery, IDashboardService dashboard,
-                               INotificationService notes, ILogger<AutoApprovalService> logger)
+                               INotificationService notes, IPackageHistoryService history, ILogger<AutoApprovalService> logger)
     {
-        _runs = runs; _delivery = delivery; _dashboard = dashboard; _notes = notes; _logger = logger;
+        _history = history; _runs = runs; _delivery = delivery; _dashboard = dashboard; _notes = notes; _logger = logger;
     }
 
     public async Task<AutoApprovalResult> TryAutoApproveAsync(int fileRunId, int totalRecords, int errorCount, int warningCount)
@@ -33,6 +34,8 @@ public class AutoApprovalService : IAutoApprovalService
         {
             await _runs.ApproveAsync(fileRunId, Reviewer, Note);
             res.Approved = true;
+            var run = await _runs.GetRunAsync(fileRunId);
+            await _history.LogAsync(run?.ClientPackageId ?? 0, Reviewer, $"File approved automatically: {run?.OriginalFileName} (run #{fileRunId})", Note);
             try { await _dashboard.AddCommentAsync(fileRunId, Reviewer, "System", "Approved - " + Note); }
             catch (Exception ex) { _logger.LogWarning(ex, "Auto-approval comment for run {Id} was not saved", fileRunId); }
 

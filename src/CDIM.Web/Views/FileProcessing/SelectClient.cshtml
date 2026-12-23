@@ -25,25 +25,49 @@
     @Html.AntiForgeryToken()
     <div asp-validation-summary="All" class="alert danger" style="display:@(ViewData.ModelState.IsValid ? "none" : "flex")"></div>
 
+    <style>
+        /* client list and packages side by side, so the packages stay in view however long the client list is */
+        .sel-grid { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:16px; align-items:start; }
+        .sel-grid > .panel { margin-top:0 !important; }
+        .sel-grid > .panel:first-child { grid-column:1; grid-row:1; }
+        #packagePanel, #packageHint { grid-column:2; grid-row:1; }
+        @@media (max-width: 900px) {
+            .sel-grid { grid-template-columns:minmax(0,1fr); }
+            .sel-grid > .panel:first-child, #packagePanel, #packageHint { grid-column:1; grid-row:auto; }
+        }
+    </style>
+    <div class="sel-grid">
     <!-- Client selection -->
     <div class="panel">
         <div class="panel-header"><h2>Choose Client</h2></div>
         <div class="panel-body">
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+                <div style="position:relative;flex:1;min-width:220px;max-width:420px">
+                    <span style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:13px">🔍</span>
+                    <input type="text" id="clientSearch" autocomplete="off" placeholder="Search clients by name or folder…"
+                           style="width:100%;box-sizing:border-box;padding:9px 12px 9px 32px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:var(--panel);color:var(--text)" />
+                </div>
+                <span id="clientCount" style="font-size:12px;color:var(--text-muted)">@Model.Clients.Count() clients</span>
+                <span id="clientPicked" style="font-size:12px;font-weight:600;color:var(--primary);margin-left:auto;display:none"></span>
+            </div>
+            <div id="recentClients" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;color:var(--text-muted)"></div>
+            <div id="clientList" style="max-height:340px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:6px">
             @foreach (var c in Model.Clients)
             {
-                <label style="cursor:pointer">
+                <label class="client-row" data-name="@c.Name.ToLowerInvariant()" data-path="@((c.SftpPath ?? "").ToLowerInvariant())"
+                       data-cname="@c.Name" style="cursor:pointer;display:block;margin:0 0 4px">
                     <input type="radio" asp-for="SelectedClientId" value="@c.ClientId"
                            style="position:absolute;opacity:0;width:0;height:0" class="client-radio"
                            data-client-id="@c.ClientId" />
                     <div class="client-card"
-                         style="border:2px solid var(--border);border-radius:10px;padding:18px;transition:border-color .15s">
-                        <div style="font-size:28px;margin-bottom:10px">@c.Emoji</div>
-                        <div style="font-size:14px;font-weight:700;font-family:var(--font-head)">@c.Name</div>
-                        <div style="font-size:11px;color:var(--text-muted);margin-top:4px">📁 @c.SftpPath</div>
+                         style="display:flex;align-items:center;gap:12px;border:2px solid var(--border);border-radius:8px;padding:9px 14px;transition:border-color .15s">
+                        <span style="font-size:18px">@c.Emoji</span>
+                        <span style="font-size:13.5px;font-weight:700;font-family:var(--font-head)">@c.Name</span>
+                        <span style="font-size:11px;color:var(--text-muted);margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%">📁 @c.SftpPath</span>
                     </div>
                 </label>
             }
+                <div id="clientNone" style="display:none;padding:22px;text-align:center;color:var(--text-muted);font-size:13px">No client matches your search.</div>
             </div>
         </div>
     </div>
@@ -59,6 +83,12 @@
             <input type="hidden" asp-for="SelectedPackageId" id="selectedPackageId" />
             <span asp-validation-for="SelectedPackageId" class="text-danger" style="font-size:12px"></span>
         </div>
+    </div>
+
+    <div class="panel" id="packageHint">
+        <div class="panel-header"><h2>Choose Package</h2></div>
+        <div class="panel-body" style="color:var(--text-muted);font-size:13px">Select a client on the left to see its packages here.</div>
+    </div>
     </div>
 
     <div style="margin-top:20px;display:flex;justify-content:flex-end">
@@ -131,6 +161,84 @@
                 .catch(() => { pkgLoad.style.display = 'none'; pkgList.innerHTML = '<p class="text-danger">Failed to load packages.</p>'; });
         });
     });
+})();
+</script>
+<script>
+// Client list helpers: search, recent clients, selected summary (works with the picker script above)
+(function () {
+    var rows    = Array.prototype.slice.call(document.querySelectorAll('#clientList .client-row'));
+    var search  = document.getElementById('clientSearch');
+    var count   = document.getElementById('clientCount');
+    var none    = document.getElementById('clientNone');
+    var picked  = document.getElementById('clientPicked');
+    var recent  = document.getElementById('recentClients');
+    var KEY = 'cdimRecentUploadClients';
+    function load() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
+    function save(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) { } }
+    function radioOf(row) { return row.querySelector('.client-radio'); }
+
+    function filter() {
+        var q = (search.value || '').trim().toLowerCase(), shown = 0;
+        rows.forEach(function (r) {
+            var ok = !q || r.dataset.name.indexOf(q) >= 0 || r.dataset.path.indexOf(q) >= 0;
+            r.style.display = ok ? 'block' : 'none';
+            if (ok) shown++;
+        });
+        none.style.display = shown ? 'none' : 'block';
+        count.textContent = q ? (shown + ' of ' + rows.length + ' clients') : (rows.length + ' clients');
+    }
+    function summary() {
+        var sel = rows.filter(function (r) { return radioOf(r).checked; })[0];
+        if (sel) { picked.textContent = '✓ Selected: ' + sel.dataset.cname; picked.style.display = 'inline'; }
+        else picked.style.display = 'none';
+    }
+    function drawRecent() {
+        var ids = load().filter(function (id) { return rows.some(function (r) { return radioOf(r).value === String(id); }); });
+        if (!ids.length) { recent.style.display = 'none'; return; }
+        recent.innerHTML = '<span>Recent:</span>';
+        ids.forEach(function (id) {
+            var row = rows.filter(function (r) { return radioOf(r).value === String(id); })[0];
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = row.dataset.cname;
+            b.style.cssText = 'border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:999px;padding:3px 11px;font-size:12px;cursor:pointer';
+            b.onclick = function () { choose(row); };
+            recent.appendChild(b);
+        });
+        recent.style.display = 'flex';
+    }
+    function choose(row) {
+        var r = radioOf(row);
+        if (!r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+        row.style.display = 'block';
+        row.scrollIntoView({ block: 'nearest' });
+    }
+
+    rows.forEach(function (r) {
+        radioOf(r).addEventListener('change', function () {
+            if (!this.checked) return;
+            var a = load().filter(function (x) { return String(x) !== this.value; }, this);
+            a.unshift(this.value); save(a.slice(0, 5));
+            summary();
+        });
+    });
+    search.addEventListener('input', filter);
+    search.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        var first = rows.filter(function (r) { return r.style.display !== 'none'; })[0];
+        if (first) choose(first);
+    });
+
+    // show the "select a client" hint only while the package panel is hidden
+    var pkgPanel = document.getElementById('packagePanel'), hint = document.getElementById('packageHint');
+    function syncHint() { if (hint && pkgPanel) hint.style.display = pkgPanel.style.display === 'none' ? 'block' : 'none'; }
+    if (pkgPanel) { new MutationObserver(syncHint).observe(pkgPanel, { attributes: true, attributeFilter: ['style'] }); syncHint(); }
+
+    filter(); drawRecent(); summary();
+    var pre = rows.filter(function (r) { return radioOf(r).checked; })[0];
+    if (pre) pre.scrollIntoView({ block: 'nearest' });
+    else if (rows.length === 1) choose(rows[0]);   // a user with a single client goes straight to its packages
 })();
 </script>
 }

@@ -22,3 +22,4 @@ E:\CMOAxis\Project\CDM Scrubbing tool\Solution\tests\CDIM.Tests.Integration\obj\
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\tests\CDIM.Tests.Integration\obj\Debug\net8.0\CDIM.Tests.Integration.pdb
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\tests\CDIM.Tests.Integration\obj\Debug\net8.0\CDIM.Tests.Integration.genruntimeconfig.cache
 E:\CMOAxis\Project\CDM Scrubbing tool\Solution\tests\CDIM.Tests.Integration\obj\Debug\net8.0\ref\CDIM.Tests.Integration.dll
+E:\CMOAxis\Project\CDM Scrubbing tool\Solution\tests\CDIM.Tests.Integration\obj\Debug\net8.0\CDIM.Tests.Integration.sourcelink.json

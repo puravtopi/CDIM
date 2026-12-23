@@ -36,14 +36,15 @@ public class PickupService : IPickupService
     private readonly INotificationService  _notes;
     private readonly IDbConnectionFactory  _db;
     private readonly IAutoApprovalService  _auto;
+    private readonly IPackageHistoryService _history;
     private readonly ILogger<PickupService> _logger;
 
     public PickupService(
         IClientPackageService pkgSvc, IClientService clientSvc, ISftpTestService sftp,
         ICensusProcessingService proc, IFileRunService runs, ISourceFieldService fields,
-        INotificationService notes, IDbConnectionFactory db, IAutoApprovalService auto, ILogger<PickupService> logger)
+        INotificationService notes, IDbConnectionFactory db, IAutoApprovalService auto, IPackageHistoryService history, ILogger<PickupService> logger)
     {
-        _auto = auto;
+        _auto = auto; _history = history;
         _pkgSvc = pkgSvc; _clientSvc = clientSvc; _sftp = sftp; _proc = proc; _runs = runs;
         _fields = fields; _notes = notes; _db = db; _logger = logger;
     }
@@ -268,6 +269,7 @@ public class PickupService : IPickupService
             result.Success = false;
             result.Message = "Pickup failed: " + ex.Message;
             await _notes.AddAsync("error", "Pickup failed", ex.Message, clientPackageId, null, source, PackageLink(clientPackageId));
+            await _history.LogAsync(clientPackageId, Actor + " (" + trigger.ToLowerInvariant() + ")", "Pickup failed", ex.Message);
         }
         finally
         {
@@ -302,8 +304,32 @@ public class PickupService : IPickupService
     private static bool MatchesPattern(string name, string? pattern)
     {
         if (string.IsNullOrWhiteSpace(pattern)) return true;
-        var rx = "^" + Regex.Escape(pattern.Trim()).Replace("\\*", ".*").Replace("\\?", ".") + "$";
-        return Regex.IsMatch(name, rx, RegexOptions.IgnoreCase);
+        // {MMddyyyy}-style date tokens match a date written in that format (any date), so UE-{MMddyyyy}.xlsx finds UE-12222026.xlsx
+        var sb = new System.Text.StringBuilder("^");
+        var pat = pattern.Trim();
+        int i = 0;
+        while (i < pat.Length)
+        {
+            char c = pat[i];
+            if (c == '{')
+            {
+                int end = pat.IndexOf('}', i + 1);
+                if (end > i + 1)
+                {
+                    foreach (var ch in pat.Substring(i + 1, end - i - 1))
+                    {
+                        if (char.IsLetter(ch)) sb.Append(ch == 'M' || ch == 'd' || ch == 'y' || ch == 'H' || ch == 'h' || ch == 'm' || ch == 's' ? "\\d" : Regex.Escape(ch.ToString()));
+                        else sb.Append(Regex.Escape(ch.ToString()));
+                    }
+                    i = end + 1;
+                    continue;
+                }
+            }
+            sb.Append(c == '*' ? ".*" : c == '?' ? "." : Regex.Escape(c.ToString()));
+            i++;
+        }
+        sb.Append('$');
+        return Regex.IsMatch(name, sb.ToString(), RegexOptions.IgnoreCase);
     }
 
     private async Task RunCoreAsync(ClientPackage pkg, string source, string trigger, PickupRunResult result, CancellationToken ct)
@@ -314,6 +340,7 @@ public class PickupService : IPickupService
             result.Success = false;
             result.Message = message;
             await _notes.AddAsync("error", "Pickup could not run", message, id, null, source, PackageLink(id));
+            await _history.LogAsync(id, Actor + " (" + trigger.ToLowerInvariant() + ")", "Pickup could not run", message);
         }
 
         // ── connection details ──
@@ -342,16 +369,30 @@ public class PickupService : IPickupService
         if (!client.Exists(pickup) || !client.GetAttributes(pickup).IsDirectory) { await Stop($"Pickup folder {pickup} was not found on the server."); return; }
         if (!client.Exists(archive) || !client.GetAttributes(archive).IsDirectory) { await Stop($"Archive folder {archive} was not found on the server."); return; }
 
-        var files = client.ListDirectory(pickup)
-            .Where(f => f.IsRegularFile && !f.Name.StartsWith('.') && !f.Name.StartsWith("~$") && MatchesPattern(f.Name, pkg.FileNamePattern))
+        var inFolder = client.ListDirectory(pickup)
+            .Where(f => !f.IsDirectory && !f.Name.StartsWith('.') && !f.Name.StartsWith("~$"))
+            .ToList();
+        var files = inFolder
+            .Where(f => MatchesPattern(f.Name, pkg.FileNamePattern))
             .OrderBy(f => f.LastWriteTimeUtc).ToList();
         result.FilesFound = files.Count;
 
         if (files.Count == 0)
         {
             result.Success = true;
-            result.Message = "No files waiting in the pickup folder.";
-            await _notes.AddAsync("info", "Pickup ran: no files waiting", $"Nothing to pick up in {pickup} ({trigger.ToLowerInvariant()} run).", id, null, source, PackageLink(id));
+            // Files exist but none match the File Name Pattern: say so, with the names found
+            var pat = pkg.FileNamePattern?.Trim() ?? "";
+            string detail = $"Nothing to pick up in {pickup}.";
+            if (inFolder.Count > 0)
+            {
+                var names = string.Join(", ", inFolder.Take(5).Select(f => f.Name)) + (inFolder.Count > 5 ? $" and {inFolder.Count - 5} more" : "");
+                detail = $"{inFolder.Count} file(s) found in {pickup} ({names}) but none match the File Name Pattern \"{pat}\". Use * as a wildcard, for example Census*.xlsx, or leave the pattern empty to pick up every file.";
+                result.Message = detail;
+            }
+            else
+                result.Message = "No files waiting in the pickup folder.";
+            await _notes.AddAsync("info", "Pickup ran: no files waiting", detail, id, null, source, PackageLink(id));
+            await _history.LogAsync(id, Actor + " (" + trigger.ToLowerInvariant() + ")", "Pickup ran: no files waiting", detail);
             try { client.Disconnect(); } catch { /* ignore */ }
             return;
         }
@@ -524,6 +565,14 @@ public class PickupService : IPickupService
                 new { pkgId, name, size = f.Length, mod, status, fileRunId, at = DateTime.UtcNow,
                       message = message.Length > 2000 ? message[..2000] : message });
         }
+
+        await _history.LogAsync(pkgId, Actor + (manual ? " (manual)" : " (scheduled)"),
+            status switch
+            {
+                "Processed"    => autoApproved ? $"File picked up and auto-approved: {name}" : $"File picked up and sent for approval: {name}",
+                "NotSubmitted" => $"File processed, nothing to approve: {name}",
+                _              => $"File pickup failed: {name}"
+            }, message);
 
         var title = status switch
         {

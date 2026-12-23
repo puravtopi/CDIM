@@ -51,9 +51,11 @@ public static class DependencyInjection
         services.AddScoped<IPickupService,           PickupService>();
         services.AddScoped<IOutputDeliveryService,   OutputDeliveryService>();
         services.AddScoped<IAutoApprovalService,     AutoApprovalService>();
+        services.AddScoped<IEmailSender,             SmtpEmailSender>();
+        services.AddScoped<IPasswordResetService,    PasswordResetService>();
 
-        // Background job: runs the SFTP pickup of every package on its Pickup Schedule
-        services.AddHostedService<PickupHostedService>();
+        // Scheduled pickup/processing now runs in the "CDIM Pickup Service" Windows service (CDIM.Worker),
+        // not inside the website. Manual "Run Pickup Now" and manual upload still work from the website.
 
         return services;
     }

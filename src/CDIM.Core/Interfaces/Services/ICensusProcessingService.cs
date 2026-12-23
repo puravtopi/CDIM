@@ -13,5 +13,6 @@ public interface ICensusProcessingService
         Stream       fileStream,
         string       originalFileName,
         int          clientPackageId,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        IProgress<int>?   progress = null);
 }

@@ -8,6 +8,7 @@ builder.Services.AddControllersWithViews(options =>
 {
     // Records Package Configuration changes into Change History
     options.Filters.Add<CDIM.Web.Filters.PackageChangeLogFilter>();
+    options.Filters.Add<CDIM.Web.Filters.PackageAuditFilter>();   // audit log: approvals, uploads, manual pickup, SFTP tests
     // Sidebar "Approvals" badge on every screen
     options.Filters.Add<CDIM.Web.Filters.PendingApprovalsBadgeFilter>();
     // Role / client access: blocks screens, clients, packages and activities the signed-in user may not use

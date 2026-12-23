@@ -39,8 +39,12 @@
             @if (canProcess)
             {
             <a asp-controller="FileProcessing" asp-action="Index"
-               class="nav-item @(ctrl == "fileprocessing" ? "active" : "")">
+               class="nav-item @(ctrl == "fileprocessing" && !string.Equals(ViewContext.RouteData.Values["action"]?.ToString(), "Jobs", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
                 <span class="nav-icon">📂</span> File Processing
+            </a>
+            <a asp-controller="FileProcessing" asp-action="Jobs"
+               class="nav-item @(ctrl == "fileprocessing" && string.Equals(ViewContext.RouteData.Values["action"]?.ToString(), "Jobs", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                <span class="nav-icon">⏳</span> Processing Queue
             </a>
             }
             @if (canApprove)
@@ -402,6 +406,79 @@
     }, true);
 })();
 </script>
+@if (canProcess)
+{
+<script>
+/* Warns before sign-out / closing the browser while files are still being processed in the background. */
+(function () {
+    var running = 0;
+    window.cdimNavigating = false;
+    function msg() {
+        return running + (running === 1 ? ' file is' : ' files are') + ' still being processed. ' +
+               'If you sign out or close the application now, the processing may be lost and the file will have to be uploaded again. ' +
+               'Processing only continues while the website server stays running.';
+    }
+    function refresh() {
+        fetch('/FileProcessing/JobsStatus', { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) { if (d && typeof d.running === 'number') { running = d.running; banner(); } })
+            .catch(function () {});
+    }
+    // Browsers only show the "Leave site?" prompt after the person has clicked or typed on the page.
+    // This bar stays visible while files process, and clicking its button counts as that interaction.
+    function banner() {
+        var b = document.getElementById('cdim-proc-banner');
+        if (running <= 0) { if (b) b.style.display = 'none'; return; }
+        if (!b) {
+            b = document.createElement('div');
+            b.id = 'cdim-proc-banner';
+            b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9998;max-width:360px;background:#12364a;color:#fff;' +
+                'border-radius:10px;padding:12px 14px;font-size:12.5px;box-shadow:0 6px 24px rgba(0,0,0,.25);line-height:1.45';
+            b.innerHTML = '<div id="cdim-proc-text"></div><div style="margin-top:8px;display:flex;gap:8px">' +
+                '<a href="/FileProcessing/Jobs" style="color:#fff;background:rgba(255,255,255,.18);padding:4px 10px;border-radius:6px;text-decoration:none;font-weight:600">View queue</a>' +
+                '<button type="button" id="cdim-proc-ok" style="border:0;background:#fff;color:#12364a;padding:4px 10px;border-radius:6px;font-weight:600;cursor:pointer">OK, got it</button></div>';
+            document.body.appendChild(b);
+            document.getElementById('cdim-proc-ok').addEventListener('click', function () { b.style.display = 'none'; b.dataset.dismissed = '1'; });
+        }
+        document.getElementById('cdim-proc-text').textContent = running + (running === 1 ? ' file is' : ' files are') +
+            ' being processed. Do not close the application until it finishes.';
+        if (b.dataset.dismissed !== '1') b.style.display = '';
+    }
+    refresh(); setInterval(refresh, 8000);
+
+    // moving between screens of the application must not trigger the warning
+    function skipFor(ms) { window.cdimNavigating = true; setTimeout(function () { window.cdimNavigating = false; }, ms || 2500); }
+    document.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('a[href]') : null;
+        if (!a || a.target === '_blank') return;
+        var h = a.getAttribute('href') || '';
+        if (h.charAt(0) === '#' || h.indexOf('javascript:') === 0) return;
+        if (a.host && a.host !== location.host) return;
+        skipFor();
+    }, true);
+    document.addEventListener('submit', function (e) {
+        var f = e.target;
+        if (f && /\/Auth\/Logout/i.test(f.getAttribute('action') || '')) return;   // handled below
+        skipFor();
+    }, true);
+
+    // closing the tab / browser
+    window.addEventListener('beforeunload', function (e) {
+        if (running > 0 && !window.cdimNavigating) { e.preventDefault(); e.returnValue = msg(); return msg(); }
+    });
+
+    // sign out
+    document.addEventListener('submit', function (e) {
+        var f = e.target;
+        if (!f || !/\/Auth\/Logout/i.test(f.getAttribute('action') || '')) return;
+        if (running <= 0 || f.dataset.confirmed === '1') { window.cdimNavigating = true; return; }
+        e.preventDefault(); e.stopImmediatePropagation();
+        window.cdimConfirm(msg(), { title: 'Files are still processing', okText: 'Sign out anyway', cancelText: 'Stay signed in', danger: true })
+            .then(function (ok) { if (!ok) return; f.dataset.confirmed = '1'; window.cdimNavigating = true; f.submit(); });
+    }, true);
+})();
+</script>
+}
 <script src="~/js/cdim.js" asp-append-version="true"></script>
 @RenderSection("Scripts", required: false)
 </body>

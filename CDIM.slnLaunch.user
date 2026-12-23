@@ -1,0 +1,15 @@
+[
+  {
+    "Name": "New Profile",
+    "Projects": [
+      {
+        "Path": "src\\CDIM.Web\\CDIM.Web.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "src\\CDIM.Worker\\CDIM.Worker.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

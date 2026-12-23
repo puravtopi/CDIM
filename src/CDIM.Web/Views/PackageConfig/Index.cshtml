@@ -487,11 +487,9 @@
     <span class="pe-tab" data-petab="out" id="tab-out-btn" onclick="openOutTab()" style="cursor:pointer">
         <span class="tab-num @iconOut"></span>4 · Output &amp; Mapping
     </span>
-    <a asp-controller="TestRun" asp-action="Index"
-       asp-route-clientPackageId="@Model.ClientPackageId"
-       class="pe-tab">
+    <span class="pe-tab" id="tab-test-btn" style="cursor:pointer">
         <span class="tab-num @iconTest"></span>5 · Test Run
-    </a>
+    </span>
     <span class="pe-tab" data-petab="change-history" id="tab-hist-btn">Change History</span>
 </div>
 
@@ -813,20 +811,6 @@
                 </div>
             </div>
 
-            @* ── demo / testing details ── *@
-            <div style="margin-top:14px;padding:12px 14px;border:1px dashed var(--border);border-radius:8px;background:var(--surface-alt,#f9fafb);font-size:12px;line-height:1.7">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-                    <strong style="font-size:12.5px">Demo / testing details</strong>
-                    <button type="button" class="pe-sftp-test-btn" style="padding:4px 10px;font-size:12px" onclick="fillSftpDemo()">Fill demo values</button>
-                </div>
-                <div style="color:var(--text-muted)">
-                    A public, read-only SFTP test server you can use to try the button:
-                    Host <code>test.rebex.net</code> · Port <code>22</code> · Username <code>demo</code> · Password <code>password</code>
-                    · Folders <code>/pub/example/</code> (pickup, archive and output).
-                    The test connects, logs in and checks the three folders; it never uploads, moves or deletes anything.
-                    Fill the values, press <strong>Test Connection</strong> and all four checks should pass. Use <strong>Cancel</strong> or reload to discard the demo values.
-                </div>
-            </div>
         </div>
     </div>
 
@@ -958,6 +942,83 @@
     <div id="out-inject">
         <div style="text-align:center; padding:40px 0; color:var(--text-muted); font-size:13px;">
             Loading Output Mapping…
+        </div>
+    </div>
+</div>
+
+@* ── Test Run tab panel ──────────────────────────────────────── *@
+<style>
+.tr-card{background:var(--surface,#fff);border:1px solid var(--border,#e5e7eb);border-radius:10px;margin-bottom:18px}
+.tr-head{padding:14px 18px;border-bottom:1px solid var(--border,#e5e7eb)}
+.tr-head h3{margin:0;font-size:14px;font-weight:700}
+.tr-head p{margin:2px 0 0;font-size:11.5px;color:var(--text-muted,#6b7280)}
+.tr-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 18px}
+.tr-bar select{height:34px;border:1px solid var(--border,#d1d5db);border-radius:6px;padding:0 10px;font-size:12.5px;min-width:200px;background:var(--surface,#fff)}
+.tr-run{background:#0f2f45;color:#fff;border:0;border-radius:6px;height:34px;padding:0 16px;font-weight:600;font-size:12.5px;cursor:pointer}
+.tr-run:disabled{opacity:.6;cursor:wait}
+.tr-last{padding:12px 18px;font-size:12px;color:var(--text-muted,#6b7280);border-top:1px solid var(--border,#e5e7eb)}
+.tr-last b{color:var(--text,#111827)}
+.tr-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:0 18px 18px}
+.tr-stat{border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:14px 16px}
+.tr-stat .l{font-size:11.5px;color:var(--text-muted,#6b7280)}
+.tr-stat .v{font-size:24px;font-weight:700;margin:6px 0 4px}
+.tr-stat .s{font-size:10.5px;color:var(--text-muted,#6b7280)}
+.tr-green{color:#16a34a!important}.tr-amber{color:#d97706!important}.tr-red{color:#dc2626!important}
+.tr-cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:16px 18px 6px}
+.tr-cbox{border-radius:8px;padding:16px 18px;border:1px solid}
+.tr-cbox .n{font-size:24px;font-weight:700}.tr-cbox .t{font-size:12.5px;margin-top:2px}
+.tr-cbox.g{background:#f0fbf4;border-color:#bfe8cd}.tr-cbox.g .n{color:#16a34a}
+.tr-cbox.b{background:#f2f6ff;border-color:#c9d8f5}.tr-cbox.b .n{color:#12364a}
+.tr-cbox.o{background:#fff8ec;border-color:#f3d9a8}.tr-cbox.o .n{color:#b45309}
+.tr-note{padding:6px 18px 16px;font-size:11px;color:var(--text-muted,#6b7280)}
+.tr-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.tr-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tr-tbl th{text-align:left;font-size:10.5px;letter-spacing:.06em;color:var(--text-muted,#6b7280);padding:10px 18px;border-bottom:1px solid var(--border,#e5e7eb);font-weight:600}
+.tr-tbl td{padding:11px 18px;border-bottom:1px solid var(--border,#eef0f2)}
+.tr-tbl .r{text-align:right}
+.tr-mono{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#4b5563}
+.tr-pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11px;font-weight:600}
+.tr-pill.w{background:#fdecc8;color:#b45309}.tr-pill.c{background:#fde2e2;color:#b91c1c}
+.tr-dl{background:var(--surface,#fff);border:1px solid var(--border,#d1d5db);border-radius:6px;padding:5px 12px;font-size:11.5px;font-weight:600;cursor:pointer;text-decoration:none;color:inherit}
+.tr-empty{padding:26px 18px;text-align:center;color:var(--text-muted,#6b7280);font-size:12.5px}
+.tr-err{margin:0 18px 14px;padding:10px 14px;border-radius:6px;background:#fef2f2;color:#b91c1c;font-size:12.5px;display:none}
+@@media (max-width:900px){.tr-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.tr-cmp{grid-template-columns:1fr}.tr-two{grid-template-columns:1fr}}
+</style>
+<div id="tab-panel-test" style="display:none; padding-top:20px;">
+    <div class="tr-card">
+        <div class="tr-head"><h3>Test Run</h3><p>Runs file checks, rules and conversions on a sample. Nothing is delivered and no one is notified.</p></div>
+        <div class="tr-bar">
+            <select id="tr-file-sel"><option value="">Upload a file…</option></select>
+            <select id="tr-exp-sel"><option value="">No comparison</option><option value="__upload">Upload hand-scrubbed file…</option></select>
+            <button type="button" class="tr-run" id="tr-run">▶ Run Test</button>
+            <input type="file" id="tr-file" accept=".xlsx,.csv" style="display:none" />
+            <input type="file" id="tr-exp" accept=".xlsx,.csv" style="display:none" />
+        </div>
+        <div class="tr-err" id="tr-err"></div>
+        <div id="tr-summary">
+            <div class="tr-empty">Choose a sample file and press Run Test to see the results.</div>
+        </div>
+    </div>
+    <div id="tr-cmp-card" class="tr-card" style="display:none">
+        <div class="tr-head"><h3>Compared with the Expected Output</h3><p id="tr-cmp-sub"></p></div>
+        <div class="tr-cmp" id="tr-cmp"></div>
+        <div class="tr-note" id="tr-cmp-note"></div>
+    </div>
+    <div class="tr-two" id="tr-two" style="display:none">
+        <div class="tr-card">
+            <div class="tr-head" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+                <div><h3>Issues Found</h3><p id="tr-issues-sub"></p></div>
+                <a class="tr-dl" id="tr-dl-warn" href="#">⬇ Warning Rows</a>
+            </div>
+            <table class="tr-tbl"><thead><tr><th>RULE</th><th>SEVERITY</th><th class="r">ROWS</th><th class="r">% OF FILE</th></tr></thead><tbody id="tr-issues"></tbody></table>
+        </div>
+        <div class="tr-card">
+            <div class="tr-head" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+                <div><h3>Output Preview</h3><p>Values from the first row showing each conversion</p></div>
+                <a class="tr-dl" id="tr-dl-sample" href="#">⬇ Sample Output</a>
+            </div>
+            <table class="tr-tbl"><thead><tr><th>FIELD</th><th>RECEIVED</th><th>WRITTEN</th></tr></thead><tbody id="tr-prev"></tbody></table>
+            <div class="tr-note">· marks a space</div>
         </div>
     </div>
 </div>
@@ -1136,6 +1197,136 @@ function toggleHistDetail(id) {
         });
         histP.style.display = '';
     });
+})();
+
+// ── Test Run tab ──────────────────────────────────────────────
+(function () {
+    var btn = document.getElementById('tab-test-btn'), panel = document.getElementById('tab-panel-test');
+    if (!btn || !panel) return;
+    var pkgId = @Model.ClientPackageId;
+    var fileIn = document.getElementById('tr-file'), expIn = document.getElementById('tr-exp');
+    var fileSel = document.getElementById('tr-file-sel'), expSel = document.getElementById('tr-exp-sel');
+    var runBtn = document.getElementById('tr-run'), errBox = document.getElementById('tr-err');
+    var chosenFile = null, chosenExp = null;
+
+    function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+    function num(n) { return Number(n).toLocaleString(); }
+
+    // any other tab click hides this panel (capture phase, before the tab's own handler)
+    document.addEventListener('click', function (e) {
+        var t = e.target.closest ? e.target.closest('.pe-tab') : null;
+        if (t && t !== btn) panel.style.display = 'none';
+    }, true);
+    btn.addEventListener('click', function () {
+        document.querySelectorAll('.pe-tab').forEach(function (t) { t.classList.remove('active'); });
+        btn.classList.add('active');
+        ['pkg-edit-form', 'tab-panel-vr', 'tab-panel-src', 'tab-panel-out', 'tab-panel-hist'].forEach(function (id) {
+            var el = document.getElementById(id); if (el) el.style.display = 'none';
+        });
+        panel.style.display = '';
+    });
+
+    // the first option of each list opens the file picker
+    function fillSel(sel, file, noneText, uploadText) {
+        sel.innerHTML = '';
+        if (file) { var o = document.createElement('option'); o.value = 'f'; o.textContent = file.name; sel.appendChild(o); }
+        var n = document.createElement('option'); n.value = ''; n.textContent = noneText; sel.appendChild(n);
+        var u = document.createElement('option'); u.value = '__upload'; u.textContent = uploadText; sel.appendChild(u);
+        sel.value = file ? 'f' : '';
+    }
+    fillSel(fileSel, null, 'Upload a file…', 'Choose another file…');
+    fileSel.options[0].value = '__upload';
+    fileSel.remove(1);
+    // the sample-file list is a file picker: clicking it opens the file dialog straight away
+    fileSel.addEventListener('mousedown', function (e) { e.preventDefault(); fileIn.click(); });
+    fileSel.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); fileIn.click(); }
+    });
+    fileSel.addEventListener('change', function () { if (fileSel.value === '__upload') { fileSel.value = chosenFile ? 'f' : '__upload'; fileIn.click(); } });
+    expSel.addEventListener('change', function () {
+        if (expSel.value === '__upload') { expSel.value = chosenExp ? 'f' : ''; expIn.click(); }
+        else if (expSel.value === '') chosenExp = null;
+    });
+    fileIn.addEventListener('change', function () {
+        if (!fileIn.files.length) return;
+        chosenFile = fileIn.files[0];
+        fileSel.innerHTML = '<option value="f"></option><option value="__upload">Choose another file…</option>';
+        fileSel.options[0].textContent = chosenFile.name;
+        fileSel.value = 'f';
+    });
+    expIn.addEventListener('change', function () {
+        if (!expIn.files.length) return;
+        chosenExp = expIn.files[0];
+        fillSel(expSel, chosenExp, 'No comparison', 'Upload hand-scrubbed file…');
+    });
+
+    function showErr(m) { errBox.textContent = m; errBox.style.display = m ? 'block' : 'none'; }
+
+    runBtn.addEventListener('click', function () {
+        showErr('');
+        if (!chosenFile) { showErr('Choose a sample file first.'); return; }
+        var fd = new FormData();
+        fd.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+        fd.append('clientPackageId', pkgId);
+        fd.append('file', chosenFile);
+        if (chosenExp) fd.append('expected', chosenExp);
+        runBtn.disabled = true; runBtn.textContent = 'Running…';
+        fetch('/PackageConfig/RunTest', { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                runBtn.disabled = false; runBtn.textContent = '▶ Run Test';
+                if (!d.success) { showErr(d.message || 'The test could not run.'); return; }
+                render(d);
+            })
+            .catch(function (e) { runBtn.disabled = false; runBtn.textContent = '▶ Run Test'; showErr('The test could not run: ' + e.message); });
+    });
+
+    function render(d) {
+        var held = d.critical > 0;
+        document.getElementById('tr-summary').innerHTML =
+            '<div class="tr-stats">' +
+            '<div class="tr-stat"><div class="l">Rows Read</div><div class="v">' + num(d.total) + '</div><div class="s">' + esc(d.fileName) + ' · ' + d.columns + ' columns</div></div>' +
+            '<div class="tr-stat"><div class="l">Clean Rows</div><div class="v tr-green">' + num(d.clean) + '</div><div class="s tr-green">' + d.cleanPct + '%</div></div>' +
+            '<div class="tr-stat"><div class="l">Warning Only</div><div class="v tr-amber">' + num(d.warnOnly) + '</div><div class="s tr-amber">' + d.warnPct + '%</div></div>' +
+            '<div class="tr-stat"><div class="l">Critical Rows</div><div class="v ' + (held ? 'tr-red' : '') + '">' + num(d.critical) + '</div><div class="s ' + (held ? 'tr-red' : 'tr-green') + '">' + (held ? 'File would be held for review' : 'File would not be held') + '</div></div>' +
+            '</div><div class="tr-last">Last test: <b>' + esc(d.testedAt) + '</b>' + (d.testedBy ? ' by ' + esc(d.testedBy) : '') + '</div>';
+
+        var cc = document.getElementById('tr-cmp-card');
+        if (d.compare) {
+            var c = d.compare;
+            document.getElementById('tr-cmp-sub').textContent = 'CDIM\'s result next to the hand-scrubbed ' + c.fileName;
+            document.getElementById('tr-cmp').innerHTML =
+                '<div class="tr-cbox g"><div class="n">' + num(c.identical) + '</div><div class="t">rows identical</div></div>' +
+                '<div class="tr-cbox b"><div class="n">' + num(c.trimOnly) + '</div><div class="t">rows differ only by leading or trailing spaces, which CDIM trims</div></div>' +
+                '<div class="tr-cbox o"><div class="n">' + num(c.other) + '</div><div class="t">' + (c.other === 1 ? 'row differs' : 'rows differ') + (c.otherColumns ? ': ' + esc(c.otherColumns) : '') + '</div></div>';
+            var note = '';
+            if (c.trimColumns) note += 'Trimmed spaces by column: ' + esc(c.trimColumns) + '. ';
+            if (c.ourRows !== c.theirRows) note += 'CDIM wrote ' + num(c.ourRows) + ' rows; the hand-scrubbed file has ' + num(c.theirRows) + '.';
+            else note += 'Every other column matches on all ' + num(c.ourRows) + ' rows.';
+            document.getElementById('tr-cmp-note').textContent = note;
+            cc.style.display = '';
+        } else cc.style.display = 'none';
+
+        var ib = document.getElementById('tr-issues');
+        document.getElementById('tr-issues-sub').textContent = d.issues.length === 0
+            ? 'No issues found. ' + d.passedRules + ' rules passed on every row'
+            : (held ? 'Critical rules failed. ' : 'All critical rules passed on every row. ') + d.passedRules + ' rules passed on every row';
+        ib.innerHTML = d.issues.length ? d.issues.map(function (i) {
+            return '<tr><td><b>' + esc(i.code) + '</b><div style="font-size:11px;color:#6b7280">' + esc(i.description) + '</div></td>' +
+                '<td><span class="tr-pill ' + (i.severity === 'Critical' ? 'c' : 'w') + '">' + i.severity + '</span></td>' +
+                '<td class="r">' + num(i.rows) + '</td><td class="r">' + i.pct.toFixed(2) + '%</td></tr>';
+        }).join('') : '<tr><td colspan="4" class="tr-empty">No rule was triggered.</td></tr>';
+
+        document.getElementById('tr-prev').innerHTML = d.preview.length ? d.preview.map(function (p) {
+            return '<tr><td>' + esc(p.field) + '</td><td class="tr-mono">' + esc(p.received) + '</td><td><b>' + esc(p.written) + '</b></td></tr>';
+        }).join('') : '<tr><td colspan="3" class="tr-empty">No rows were written.</td></tr>';
+
+        var w = document.getElementById('tr-dl-warn'), s2 = document.getElementById('tr-dl-sample');
+        w.style.display = d.hasWarnings ? '' : 'none'; s2.style.display = d.hasOutput ? '' : 'none';
+        w.href = '/PackageConfig/DownloadTest?token=' + d.token + '&kind=warnings';
+        s2.href = '/PackageConfig/DownloadTest?token=' + d.token + '&kind=sample';
+        document.getElementById('tr-two').style.display = '';
+    }
 })();
 
 // ── Source Columns changed: apply the impact on every other tab ──────────
@@ -1463,7 +1654,13 @@ document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') cl
         SftpTestPassword: 'Password', OutputFileName: 'Output File Name', OutputSheetName: 'Output Sheet Name'
     };
 
-    function days() { return v('pickup-days-hidden'); }
+    // the selected day buttons are the truth: keep the hidden field in step with them, so what is shown is what is validated and saved
+    function days() {
+        var sel = [].slice.call(document.querySelectorAll('.pe-day-btn.selected')).map(function (b) { return b.textContent.trim(); });
+        var h = el('pickup-days-hidden');
+        if (h && h.value !== sel.join(',')) h.value = sel.join(',');
+        return sel.join(',');
+    }
     function hostGiven() { return v('SftpHost') !== ''; }
     function path(val, required, why) {
         if (!val) return required ? why : '';
@@ -1585,7 +1782,7 @@ document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') cl
     var keys = Object.keys(srvErr);
 
     function show(id, msg) {
-        var e = el(id); if (!e) return;
+        var e = el(id === 'PickupDays' ? 'pickup-days-hidden' : id); if (!e) return;
         var host = e.closest('.pe-field') || e.parentNode;
         var target = e.type === 'hidden' ? (host.querySelector('.pe-days') || e) : e;
         var box = null;
@@ -1611,6 +1808,11 @@ document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') cl
             var visible = submitted || touched[id];
             show(id, visible ? msg : '');
             if (msg && submitted) bad.push(id);
+        });
+        if (days()) document.querySelectorAll('.pe-days.pe-invalid').forEach(function (d) {
+            d.classList.remove('pe-invalid');
+            var f = d.closest('.pe-field');
+            if (f) f.querySelectorAll('.pe-err[data-for="PickupDays"]').forEach(function (x) { x.remove(); });
         });
         if (submitted && bad.length) {
             summary.innerHTML = '<b>' + bad.length + (bad.length === 1 ? ' field needs' : ' fields need') + ' attention before saving:</b><br>' +

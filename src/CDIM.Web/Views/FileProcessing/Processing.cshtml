@@ -1,0 +1,89 @@
+@model CDIM.Web.Controllers.ProcessingJob
+@{
+    ViewData["Title"] = "File Processing";
+}
+
+<div class="content-header">
+    <div>
+        <h1>Processing File</h1>
+        <p class="sub">Your file is being checked and scrubbed in the background</p>
+    </div>
+</div>
+
+<div class="steps">
+    <div class="step-node done"><div class="step-circle">✓</div> Select Client</div>
+    <div class="step-line done"></div>
+    <div class="step-node done"><div class="step-circle">✓</div> Upload File</div>
+    <div class="step-line done"></div>
+    <div class="step-node active"><div class="step-circle">3</div> Validate</div>
+    <div class="step-line"></div>
+    <div class="step-node"><div class="step-circle">4</div> Review &amp; Submit</div>
+</div>
+
+<div class="panel" style="max-width:760px">
+    <div class="panel-header">
+        <h2 id="pj-title">Processing…</h2>
+        <span class="panel-sub">@Model.FileName</span>
+    </div>
+    <div style="padding:22px 24px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
+            <span id="pj-phase" style="font-size:13px;color:var(--text-muted,#6b7280)">Starting…</span>
+            <span id="pj-pct" style="font-size:28px;font-weight:700">0%</span>
+        </div>
+        <div style="height:14px;border-radius:99px;background:#e5e7eb;overflow:hidden">
+            <div id="pj-bar" style="height:100%;width:0;background:#12364a;border-radius:99px;transition:width .6s ease"></div>
+        </div>
+        <div style="display:flex;gap:28px;flex-wrap:wrap;margin-top:18px;font-size:12.5px;color:var(--text-muted,#6b7280)">
+            <div>Client<br><b style="color:inherit;color:var(--text,#111827)">@Model.ClientName</b></div>
+            <div>Package<br><b style="color:var(--text,#111827)">@Model.PackageName</b></div>
+            <div>Time elapsed<br><b id="pj-elapsed" style="color:var(--text,#111827)">0:00</b></div>
+        </div>
+        <p id="pj-note" style="margin:18px 0 0;font-size:12px;color:var(--text-muted,#6b7280)">
+            Large files can take a few minutes. You can open other screens or close the browser — processing continues in the background.
+            Find this file any time in the <a asp-action="Jobs">Processing Queue</a>; you will also get a notification when it finishes.
+            If you stay on this page, the validation results open here automatically.
+        </p>
+        <div id="pj-error" style="display:none;margin-top:18px;padding:12px 14px;border-radius:6px;background:#fef2f2;color:#b91c1c;font-size:13px"></div>
+        <div id="pj-actions" style="display:none;margin-top:16px">
+            <a class="btn btn-primary" asp-action="Upload" asp-route-clientId="@Model.ClientId" asp-route-packageId="@Model.PackageId">Back to Upload</a>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var url = '@Url.Action("ProcessingStatus", new { jobId = Model.JobId })';
+    var bar = document.getElementById('pj-bar'), pct = document.getElementById('pj-pct'),
+        phase = document.getElementById('pj-phase'), el = document.getElementById('pj-elapsed'),
+        err = document.getElementById('pj-error'), actions = document.getElementById('pj-actions'),
+        title = document.getElementById('pj-title'), note = document.getElementById('pj-note');
+    var stopped = false, fails = 0;
+
+    function fmt(s) { var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
+    function fail(msg) {
+        stopped = true; title.textContent = 'Processing failed'; phase.textContent = 'Stopped';
+        bar.style.background = '#dc2626'; note.style.display = 'none';
+        err.textContent = msg; err.style.display = 'block'; actions.style.display = 'block';
+    }
+    function poll() {
+        if (stopped) return;
+        fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                fails = 0;
+                bar.style.width = d.percent + '%'; pct.textContent = d.percent + '%';
+                phase.textContent = d.phase; el.textContent = fmt(d.elapsed || 0);
+                if (d.status === 'Done') {
+                    stopped = true; title.textContent = 'Processing complete'; phase.textContent = 'Opening the results…';
+                    window.cdimNavigating = true; window.location.href = d.redirect;
+                } else if (d.status === 'Failed' || d.status === 'Missing') {
+                    fail(d.message || 'Processing failed.');
+                } else setTimeout(poll, 1500);
+            })
+            .catch(function () { if (++fails > 20) fail('Lost connection to the server.'); else setTimeout(poll, 3000); });
+    }
+    poll();
+})();
+</script>
+}
