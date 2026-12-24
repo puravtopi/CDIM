@@ -248,8 +248,9 @@ else if (Model.Status == FileRunStatus.Failed)
     if (location.hash === '#comments') tab(1);
 
     var tgl = document.getElementById('warnToggle');
-    document.getElementById('warnLabel').addEventListener('click', function () {
-        tgl.classList.toggle('on');
+    document.getElementById('warnLabel').addEventListener('click', function (e) {
+        // a click on the switch itself is already toggled by cdim.js; only toggle here for a click on the label text
+        if (!(e.target.closest && e.target.closest('.toggle'))) tgl.classList.toggle('on');
         var show = tgl.classList.contains('on');
         document.querySelectorAll('tr[data-sev="warning"]').forEach(function (r) { r.style.display = show ? '' : 'none'; });
     });

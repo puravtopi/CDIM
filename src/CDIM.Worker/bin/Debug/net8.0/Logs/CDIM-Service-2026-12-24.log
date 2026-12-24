@@ -70,3 +70,193 @@
 2026-12-24 11:12:42.925 | INFO  | PickupWorker | Schedule check finished in 107 ms
 2026-12-24 11:13:42.930 | INFO  | PickupWorker | Schedule check started
 2026-12-24 11:13:43.005 | INFO  | PickupWorker | Schedule check finished in 72 ms
+2026-12-24 11:25:47.024 | INFO  | PickupWorker | CDIM Pickup Service started (checks the Pickup Schedule every minute)
+2026-12-24 11:25:47.101 | INFO  | Lifetime | Application started. Press Ctrl+C to shut down.
+2026-12-24 11:25:47.115 | INFO  | Lifetime | Hosting environment: Production
+2026-12-24 11:25:47.126 | INFO  | Lifetime | Content root path: E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Worker
+2026-12-24 11:25:57.285 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:26:00.886 | INFO  | PickupWorker | Schedule check finished in 3601 ms
+2026-12-24 11:27:00.892 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:27:01.021 | INFO  | PickupWorker | Schedule check finished in 130 ms
+2026-12-24 11:28:01.039 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:28:01.230 | INFO  | PickupWorker | Schedule check finished in 191 ms
+2026-12-24 11:29:01.250 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:29:01.333 | INFO  | PickupWorker | Schedule check finished in 84 ms
+2026-12-24 11:30:01.344 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:30:01.416 | INFO  | PickupWorker | Schedule check finished in 71 ms
+2026-12-24 11:31:01.420 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:31:01.500 | INFO  | PickupWorker | Schedule check finished in 81 ms
+2026-12-24 11:32:01.509 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:32:01.589 | INFO  | PickupWorker | Schedule check finished in 79 ms
+2026-12-24 11:33:01.595 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:33:01.662 | INFO  | PickupWorker | Schedule check finished in 68 ms
+2026-12-24 11:34:01.692 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:34:01.787 | INFO  | PickupWorker | Schedule check finished in 101 ms
+2026-12-24 11:35:01.798 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:35:01.863 | INFO  | PickupWorker | Schedule check finished in 66 ms
+2026-12-24 11:36:01.874 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:36:01.957 | INFO  | PickupWorker | Schedule check finished in 83 ms
+2026-12-24 11:37:01.972 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:37:02.068 | INFO  | PickupWorker | Schedule check finished in 93 ms
+2026-12-24 11:38:02.228 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:38:02.443 | INFO  | PickupWorker | Schedule check finished in 311 ms
+2026-12-24 11:39:02.454 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:39:02.611 | INFO  | PickupWorker | Schedule check finished in 155 ms
+2026-12-24 11:40:02.624 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:40:02.832 | INFO  | PickupWorker | Schedule check finished in 195 ms
+2026-12-24 11:41:02.882 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:41:03.347 | INFO  | PickupWorker | Schedule check finished in 459 ms
+2026-12-24 11:42:03.354 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:42:03.449 | INFO  | PickupWorker | Schedule check finished in 94 ms
+2026-12-24 11:43:03.454 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:43:03.546 | INFO  | PickupWorker | Schedule check finished in 88 ms
+2026-12-24 11:44:03.549 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:44:03.684 | INFO  | PickupWorker | Schedule check finished in 134 ms
+2026-12-24 11:45:03.699 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:45:03.770 | INFO  | PickupWorker | Schedule check finished in 72 ms
+2026-12-24 11:46:03.788 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:46:04.055 | INFO  | PickupWorker | Schedule check finished in 247 ms
+2026-12-24 11:47:04.104 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:47:04.259 | INFO  | PickupWorker | Schedule check finished in 182 ms
+2026-12-24 11:48:04.272 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:48:04.385 | INFO  | PickupWorker | Schedule check finished in 113 ms
+2026-12-24 11:49:04.390 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:49:04.460 | INFO  | PickupWorker | Schedule check finished in 69 ms
+2026-12-24 11:50:04.460 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:50:04.527 | INFO  | PickupWorker | Schedule check finished in 66 ms
+2026-12-24 11:51:04.540 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:51:04.615 | INFO  | PickupWorker | Schedule check finished in 75 ms
+2026-12-24 11:52:04.627 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:52:04.692 | INFO  | PickupWorker | Schedule check finished in 65 ms
+2026-12-24 11:53:04.698 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:53:04.771 | INFO  | PickupWorker | Schedule check finished in 72 ms
+2026-12-24 11:54:04.787 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:54:04.867 | INFO  | PickupWorker | Schedule check finished in 75 ms
+2026-12-24 11:55:04.877 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:55:04.962 | INFO  | PickupWorker | Schedule check finished in 84 ms
+2026-12-24 11:56:04.976 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:56:05.101 | INFO  | PickupWorker | Schedule check finished in 90 ms
+2026-12-24 11:57:05.112 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:57:05.211 | INFO  | PickupWorker | Schedule check finished in 94 ms
+2026-12-24 11:58:05.217 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:58:05.290 | INFO  | PickupWorker | Schedule check finished in 72 ms
+2026-12-24 11:59:05.297 | INFO  | PickupWorker | Schedule check started
+2026-12-24 11:59:05.363 | INFO  | PickupWorker | Schedule check finished in 64 ms
+2026-12-24 12:00:05.378 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:00:05.460 | INFO  | PickupWorker | Schedule check finished in 83 ms
+2026-12-24 12:01:05.466 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:01:05.549 | INFO  | PickupWorker | Schedule check finished in 84 ms
+2026-12-24 12:02:05.565 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:02:05.646 | INFO  | PickupWorker | Schedule check finished in 81 ms
+2026-12-24 12:03:05.651 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:03:05.721 | INFO  | PickupWorker | Schedule check finished in 71 ms
+2026-12-24 12:04:05.969 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:04:06.198 | INFO  | PickupWorker | Schedule check finished in 374 ms
+2026-12-24 12:05:06.212 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:05:06.312 | INFO  | PickupWorker | Schedule check finished in 101 ms
+2026-12-24 12:06:06.319 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:06:06.398 | INFO  | PickupWorker | Schedule check finished in 82 ms
+2026-12-24 12:07:06.410 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:07:06.522 | INFO  | PickupWorker | Schedule check finished in 113 ms
+2026-12-24 12:08:06.544 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:08:06.622 | INFO  | PickupWorker | Schedule check finished in 82 ms
+2026-12-24 12:09:06.628 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:09:06.719 | INFO  | PickupWorker | Schedule check finished in 91 ms
+2026-12-24 12:10:06.728 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:10:06.817 | INFO  | PickupWorker | Schedule check finished in 88 ms
+2026-12-24 12:11:06.825 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:11:06.900 | INFO  | PickupWorker | Schedule check finished in 75 ms
+2026-12-24 12:12:06.912 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:12:06.973 | INFO  | PickupWorker | Schedule check finished in 60 ms
+2026-12-24 12:13:06.993 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:13:07.070 | INFO  | PickupWorker | Schedule check finished in 86 ms
+2026-12-24 12:14:07.083 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:14:07.162 | INFO  | PickupWorker | Schedule check finished in 79 ms
+2026-12-24 12:15:07.171 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:15:07.238 | INFO  | PickupWorker | Schedule check finished in 67 ms
+2026-12-24 12:16:07.251 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:16:07.325 | INFO  | PickupWorker | Schedule check finished in 74 ms
+2026-12-24 12:17:07.339 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:17:07.426 | INFO  | PickupWorker | Schedule check finished in 88 ms
+2026-12-24 12:18:07.456 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:18:07.521 | INFO  | PickupWorker | Schedule check finished in 86 ms
+2026-12-24 12:19:07.534 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:19:07.616 | INFO  | PickupWorker | Schedule check finished in 82 ms
+2026-12-24 12:20:07.633 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:20:07.734 | INFO  | PickupWorker | Schedule check finished in 101 ms
+2026-12-24 12:21:07.739 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:21:07.831 | INFO  | PickupWorker | Schedule check finished in 92 ms
+2026-12-24 12:22:07.839 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:22:07.916 | INFO  | PickupWorker | Schedule check finished in 79 ms
+2026-12-24 12:23:07.923 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:23:08.011 | INFO  | PickupWorker | Schedule check finished in 89 ms
+2026-12-24 12:24:08.023 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:24:08.098 | INFO  | PickupWorker | Schedule check finished in 76 ms
+2026-12-24 12:25:08.106 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:25:08.163 | INFO  | PickupWorker | Schedule check finished in 57 ms
+2026-12-24 12:26:08.186 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:26:08.281 | INFO  | PickupWorker | Schedule check finished in 98 ms
+2026-12-24 12:27:08.305 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:27:08.391 | INFO  | PickupWorker | Schedule check finished in 79 ms
+2026-12-24 12:28:08.405 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:28:08.471 | INFO  | PickupWorker | Schedule check finished in 67 ms
+2026-12-24 12:29:08.485 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:29:08.540 | INFO  | PickupWorker | Schedule check finished in 53 ms
+2026-12-24 12:30:08.552 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:30:08.605 | INFO  | PickupWorker | Schedule check finished in 53 ms
+2026-12-24 12:31:08.611 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:31:08.677 | INFO  | PickupWorker | Schedule check finished in 65 ms
+2026-12-24 12:32:08.683 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:32:08.790 | INFO  | PickupWorker | Schedule check finished in 110 ms
+2026-12-24 12:33:08.796 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:33:08.862 | INFO  | PickupWorker | Schedule check finished in 66 ms
+2026-12-24 12:34:08.869 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:34:08.931 | INFO  | PickupWorker | Schedule check finished in 62 ms
+2026-12-24 12:35:08.935 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:35:09.006 | INFO  | PickupWorker | Schedule check finished in 70 ms
+2026-12-24 12:36:09.019 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:36:09.057 | INFO  | PickupWorker | Schedule check finished in 37 ms
+2026-12-24 12:37:09.072 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:37:09.198 | INFO  | PickupWorker | Schedule check finished in 126 ms
+2026-12-24 12:38:09.213 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:38:09.297 | INFO  | PickupWorker | Schedule check finished in 83 ms
+2026-12-24 12:39:09.305 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:39:09.372 | INFO  | PickupWorker | Schedule check finished in 68 ms
+2026-12-24 12:40:09.388 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:40:09.489 | INFO  | PickupWorker | Schedule check finished in 106 ms
+2026-12-24 12:41:09.502 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:41:09.568 | INFO  | PickupWorker | Schedule check finished in 66 ms
+2026-12-24 12:42:09.585 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:42:09.647 | INFO  | PickupWorker | Schedule check finished in 62 ms
+2026-12-24 12:43:09.651 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:43:09.717 | INFO  | PickupWorker | Schedule check finished in 65 ms
+2026-12-24 12:44:09.723 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:44:09.788 | INFO  | PickupWorker | Schedule check finished in 65 ms
+2026-12-24 12:45:09.800 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:45:09.858 | INFO  | PickupWorker | Schedule check finished in 57 ms
+2026-12-24 12:46:09.869 | INFO  | PickupWorker | Schedule check started
+2026-12-24 12:46:09.938 | INFO  | PickupWorker | Schedule check finished in 70 ms
+2026-12-24 13:55:16.733 | INFO  | PickupWorker | CDIM Pickup Service started (checks the Pickup Schedule every minute)
+2026-12-24 13:55:16.820 | INFO  | Lifetime | Application started. Press Ctrl+C to shut down.
+2026-12-24 13:55:16.859 | INFO  | Lifetime | Hosting environment: Production
+2026-12-24 13:55:16.864 | INFO  | Lifetime | Content root path: E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Worker
+2026-12-24 13:55:26.780 | INFO  | PickupWorker | Schedule check started
+2026-12-24 13:55:28.283 | INFO  | PickupWorker | Schedule check finished in 1502 ms
+2026-12-24 13:56:28.301 | INFO  | PickupWorker | Schedule check started
+2026-12-24 13:56:28.370 | INFO  | PickupService | Pickup schedule due for package 15 (PP 1.0) - running
+2026-12-24 13:56:29.822 | INFO  | PickupWorker | Schedule check finished in 1523 ms
+2026-12-24 13:57:29.826 | INFO  | PickupWorker | Schedule check started
+2026-12-24 13:57:29.932 | INFO  | PickupWorker | Schedule check finished in 107 ms
+2026-12-24 13:58:29.936 | INFO  | PickupWorker | Schedule check started
+2026-12-24 13:58:29.985 | INFO  | PickupService | Pickup schedule due for package 15 (PP 1.0) - running
+2026-12-24 13:58:30.067 | INFO  | PickupWorker | Schedule check finished in 131 ms
+2026-12-24 13:59:30.064 | INFO  | PickupWorker | Schedule check started
+2026-12-24 13:59:30.130 | INFO  | PickupWorker | Schedule check finished in 66 ms
+2026-12-24 14:00:30.137 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:00:30.190 | INFO  | PickupService | Pickup schedule due for package 15 (PP 1.0) - running
+2026-12-24 14:00:35.372 | INFO  | CensusProcessingService | Processing 'PP-12252026.xlsx' | PackageId=15 | Rules loaded=1
+2026-12-24 14:00:36.290 | INFO  | CensusProcessingService | Source columns: Employment SSN, Last Name, First Name, Middle Name, Address1, Address2, City, State (Label), Zip, Country, DOB, Gender, Home Phone, Email Address, Employee Status, Employment Status Effective Date, Hire Date, Rehire Date, Termination Date, Salary, Employee ID, Job Description, Job Code, Department ID, Pay Group, Termination Reason, Employment Type, Business Unit (Label), Salary Mode
+2026-12-24 14:00:36.715 | INFO  | CensusProcessingService | Result: Total=1499 Scrubbed=1498 ErrorRows=1 ErrorEvents=2 Warnings=0
+2026-12-24 14:00:38.263 | INFO  | FileRunService | FileRun 44 saved — 1499 records, 2 errors, 0 warnings
+2026-12-24 14:00:38.283 | INFO  | FileRunService | FileRun 44 submitted for approval
+2026-12-24 14:00:38.335 | INFO  | PickupWorker | Schedule check finished in 8199 ms

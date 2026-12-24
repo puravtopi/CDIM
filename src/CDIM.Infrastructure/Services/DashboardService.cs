@@ -374,7 +374,7 @@ public class DashboardService : IDashboardService
                        CAST(COALESCE(SUM(CASE WHEN HasErr = 0 AND HasWarn = 1 THEN 1 ELSE 0 END), 0) AS SIGNED) AS WarnOnly
                 FROM  (SELECT MAX(Severity = 'Error') AS HasErr, MAX(Severity = 'Warning') AS HasWarn
                        FROM   ValidationErrors WHERE FileRunId = @Id GROUP BY RowNumber) r
-                """, new { Id = fileRunId });
+                """, new { Id = fileRunId }, commandTimeout: 600);
             RowCounts[fileRunId] = rowCounts;
         }
         data.CriticalRows   = rowCounts.Crit;
@@ -397,7 +397,7 @@ public class DashboardService : IDashboardService
                             WHERE  ClientPackageId = @Pkg
                             GROUP  BY RuleKey) pr
                        ON pr.RuleKey = a.RuleCode COLLATE utf8mb4_unicode_ci
-                """, new { Id = fileRunId, Pkg = run.ClientPackageId ?? 0 });
+                """, new { Id = fileRunId, Pkg = run.ClientPackageId ?? 0 }, commandTimeout: 600);
 
             data.Rules = aggs.Select(a => new RuleIssue
             {

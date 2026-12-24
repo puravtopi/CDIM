@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("CDIM.Web")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+81f6efd00b576510d043a70ffd4feef0a8ca1691")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c1408c7a78c5a31c8c5d91dd42c2491293402a0a")]
 [assembly: System.Reflection.AssemblyProductAttribute("CDIM.Web")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CDIM.Web")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

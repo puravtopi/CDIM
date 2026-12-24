@@ -27,7 +27,10 @@
     </div>
     <div class="header-actions">
         <button type="button" class="btn btn-ghost btn-sm" id="dashExport">⬇ Export</button>
-        <a asp-controller="FileProcessing" asp-action="Index" class="btn btn-primary btn-sm">⬆ Manual Pickup</a>
+        @if (User.IsInRole("Admin") || User.IsInRole("PackageManager") || User.IsInRole("Processor"))   @* roles with the "Upload Files" permission *@
+        {
+            <a asp-controller="FileProcessing" asp-action="Index" class="btn btn-primary btn-sm">⬆ Manual Pickup</a>
+        }
     </div>
 </div>
 

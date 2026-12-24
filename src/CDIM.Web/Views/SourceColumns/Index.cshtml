@@ -547,6 +547,14 @@
 
     window.closeHeaderImport = function () { $('sc-import-panel').style.display = 'none'; };
 
+    // any other button on the screen (Add Column, edit / delete in the grid ...) also closes this panel
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('button') : null;
+        if (!b || b.id === 'sc-read-header-btn' || b.closest('#sc-import-panel')) return;
+        var p = $('sc-import-panel');
+        if (p && p.style.display !== 'none') p.style.display = 'none';
+    });
+
     window.openHeaderImport = function () {
         $('sc-import-panel').style.display = '';
         $('sc-import-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -659,9 +667,8 @@
             if (badge) badge.textContent = document.querySelectorAll('#sc-tbody tr').length;
             if (window.onSourceColumnsChanged) window.onSourceColumnsChanged();
 
-            await window.runHeaderRead();
-            msg('Added ' + data.added + ' column' + (data.added === 1 ? '' : 's') +
-                (data.skipped && data.skipped.length ? ' · skipped ' + data.skipped.length + ' that already existed' : '') + '.', 'ok');
+            // columns are added: close the panel, the grid above already shows them
+            window.closeHeaderImport();
         } catch (e) { msg('Add failed: ' + e.message); }
         finally { updateAddBtn(); }
     };

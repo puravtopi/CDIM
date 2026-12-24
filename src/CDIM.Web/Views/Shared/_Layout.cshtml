@@ -479,6 +479,80 @@
 })();
 </script>
 }
+<!-- ── Global loader: shown while a page opens, a form is submitted or a request takes time ── -->
+<style>
+#cdim-loader { position:fixed; inset:0; z-index:99999; display:none; align-items:center; justify-content:center;
+               background:rgba(15,23,42,.35); backdrop-filter:blur(1px); }
+#cdim-loader.show { display:flex; }
+#cdim-loader .cl-box { background:#fff; color:#1f2937; border-radius:12px; padding:18px 26px; display:flex; align-items:center; gap:14px;
+                       box-shadow:0 10px 30px rgba(0,0,0,.25); font:600 13.5px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif; }
+#cdim-loader .cl-spin { width:26px; height:26px; border-radius:50%; border:3px solid #dbe2ea; border-top-color:#0f3a52; animation:cdimSpin .8s linear infinite; }
+@@keyframes cdimSpin { to { transform:rotate(360deg); } }
+</style>
+<div id="cdim-loader" role="status" aria-live="polite"><div class="cl-box"><div class="cl-spin"></div><span id="cdim-loader-text">Loading...</span></div></div>
+<script>
+(function () {
+    var el = document.getElementById('cdim-loader'), txt = document.getElementById('cdim-loader-text');
+    var navOn = false, navTimer = null, active = 0, fetchTimer = null;
+    // downloads and background polling never show the loader (a download does not leave the page)
+    var NO_NAV  = /download|report|export|\.(xlsx?|csv|txt|pdf|zip)(\?|$)/i;
+    var NO_FETCH = /JobsStatus|ProcessingStatus|MarkNotificationsRead|Notifications/i;
+
+    function show(msg) { txt.textContent = msg || 'Loading...'; el.classList.add('show'); }
+    function hide() { if (!navOn && active === 0) el.classList.remove('show'); }
+    window.cdimLoader = { show: show, hide: function () { navOn = false; active = 0; el.classList.remove('show'); } };
+
+    function startNav(msg) {
+        navOn = true; show(msg);
+        clearTimeout(navTimer);
+        navTimer = setTimeout(function () { navOn = false; hide(); }, 45000);   // safety: a download or blocked navigation must not leave it stuck
+    }
+
+    document.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        var a = e.target.closest ? e.target.closest('a[href]') : null;
+        if (!a) return;
+        var href = a.getAttribute('href') || '';
+        if (!href || href.charAt(0) === '#' || /^(javascript|mailto|tel):/i.test(href)) return;
+        if (a.target && a.target !== '_self') return;
+        if (a.hasAttribute('download')) return;
+        if (a.origin && a.origin !== location.origin) return;
+        if (NO_NAV.test(href)) return;
+        if (a.pathname === location.pathname && a.search === location.search && a.hash) return;
+        startNav('Loading...');
+    });
+
+    document.addEventListener('submit', function (e) {
+        if (e.defaultPrevented) return;
+        var f = e.target;
+        if (!f || (f.target && f.target !== '_self')) return;
+        var action = f.getAttribute('action') || location.pathname;
+        if (NO_NAV.test(action)) return;
+        startNav('Please wait...');
+    });
+
+    // fetch() calls that take longer than half a second
+    var origFetch = window.fetch;
+    if (origFetch) {
+        window.fetch = function (input) {
+            var url = typeof input === 'string' ? input : (input && input.url) || '';
+            if (NO_FETCH.test(url)) return origFetch.apply(this, arguments);
+            active++;
+            if (!fetchTimer && !navOn) fetchTimer = setTimeout(function () { fetchTimer = null; if (active > 0) show('Please wait...'); }, 500);
+            var done = function () {
+                active = Math.max(0, active - 1);
+                if (active === 0) { clearTimeout(fetchTimer); fetchTimer = null; hide(); }
+            };
+            var p = origFetch.apply(this, arguments);
+            p.then(done, done);
+            return p;
+        };
+    }
+
+    // coming back with the browser's Back button must not show a stuck loader
+    window.addEventListener('pageshow', function () { navOn = false; active = 0; el.classList.remove('show'); });
+})();
+</script>
 <script src="~/js/cdim.js" asp-append-version="true"></script>
 @RenderSection("Scripts", required: false)
 </body>
