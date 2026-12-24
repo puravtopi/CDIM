@@ -28,7 +28,7 @@ public class UserRepository : IUserRepository
             SELECT UserId, FullName, Email, PasswordHash, Role,
                    ClientAccess, IsActive, LastActiveAt, CreatedAt
             FROM   Users
-            WHERE  Email = @Email AND IsActive = 1
+            WHERE  LOWER(TRIM(Email)) = LOWER(TRIM(@Email)) AND IsActive = 1
             """;
         using var conn = await _db.CreateAsync();
         return await conn.QuerySingleOrDefaultAsync<User>(sql, new { Email = email });
@@ -101,6 +101,13 @@ public class UserRepository : IUserRepository
         const string sql = "UPDATE Users SET IsActive = @IsActive WHERE UserId = @UserId";
         using var conn = await _db.CreateAsync();
         await conn.ExecuteAsync(sql, new { UserId = userId, IsActive = isActive ? 1 : 0 });
+    }
+
+    public async Task DeleteAsync(int userId)
+    {
+        const string sql = "DELETE FROM Users WHERE UserId = @UserId";
+        using var conn = await _db.CreateAsync();
+        await conn.ExecuteAsync(sql, new { UserId = userId });
     }
 
     public async Task UpdateLastActiveAsync(int userId)

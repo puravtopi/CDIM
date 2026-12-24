@@ -10,6 +10,7 @@ public interface IUserRepository
     Task<int> CreateAsync(User user);
     Task UpdateAsync(User user);
     Task SetActiveAsync(int userId, bool isActive);
+    Task DeleteAsync(int userId);
     Task UpdateLastActiveAsync(int userId);
     Task UpdatePasswordHashAsync(int userId, string passwordHash);
 }

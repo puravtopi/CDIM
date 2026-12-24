@@ -98,6 +98,9 @@ public class UserService : IUserService
     public Task SetActiveAsync(int userId, bool isActive) =>
         _repo.SetActiveAsync(userId, isActive);
 
+    public Task DeleteUserAsync(int userId) =>
+        _repo.DeleteAsync(userId);
+
     public Task TouchLastActiveAsync(int userId) =>
         _repo.UpdateLastActiveAsync(userId);
 

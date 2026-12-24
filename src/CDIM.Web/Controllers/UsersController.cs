@@ -75,14 +75,34 @@ public class UsersController : Controller
         // Hash password and create user
         string hash = BCrypt.Net.BCrypt.HashPassword(vm.Password, workFactor: 12);
 
-        await _userService.InviteUserAsync(vm.FullName, vm.Email, vm.Role, vm.ClientAccess);
+        var email = (vm.Email ?? string.Empty).Trim().ToLowerInvariant();   // login looks the e-mail up the same way
+        await _userService.InviteUserAsync(vm.FullName, email, vm.Role, vm.ClientAccess);
 
         // InviteUserAsync uses a placeholder hash — override with the real one
         // by fetching the just-created user and updating it
-        var created = (await _userService.GetUsersAsync(vm.Email)).FirstOrDefault();
+        var created = (await _userService.GetUsersAsync(email))
+            .FirstOrDefault(u => string.Equals(u.Email?.Trim(), email, StringComparison.OrdinalIgnoreCase));
         if (created is not null)
+        {
             await _userService.UpdateUserAsync(
                 created.UserId, vm.FullName, vm.Role, vm.ClientAccess);
+            // the typed password must be saved, otherwise the placeholder hash stays and login always fails
+            await _userService.ChangePasswordHashAsync(created.UserId, hash);
+
+            // read it back: the saved hash must accept the typed password
+            var saved = await _userService.GetUserAsync(created.UserId);
+            if (saved is null || !BCrypt.Net.BCrypt.Verify(vm.Password, saved.PasswordHash))
+            {
+                _logger.LogError("Password for new user {Email} was not saved correctly", email);
+                TempData["Error"] = $"User '{vm.FullName}' was created, but the password could not be saved. Open the user, set the password again and save.";
+                return RedirectToAction(nameof(Index));
+            }
+        }
+        else
+        {
+            TempData["Error"] = $"User '{vm.FullName}' was created, but the password could not be saved. Open the user, set the password again and save.";
+            return RedirectToAction(nameof(Index));
+        }
 
         _logger.LogInformation("User {Email} created by {Actor}", vm.Email, User.Identity?.Name);
         TempData["Success"] = $"User '{vm.FullName}' added successfully.";
@@ -132,6 +152,14 @@ public class UsersController : Controller
         {
             string newHash = BCrypt.Net.BCrypt.HashPassword(vm.NewPassword, workFactor: 12);
             await _userService.ChangePasswordHashAsync(vm.UserId, newHash);
+
+            var saved = await _userService.GetUserAsync(vm.UserId);
+            if (saved is null || !BCrypt.Net.BCrypt.Verify(vm.NewPassword, saved.PasswordHash))
+            {
+                _logger.LogError("New password for user {Id} was not saved correctly", vm.UserId);
+                TempData["Error"] = $"'{vm.FullName}' was updated, but the new password could not be saved. Try again.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         _logger.LogInformation("User {Id} updated by {Actor}", vm.UserId, User.Identity?.Name);
@@ -153,6 +181,43 @@ public class UsersController : Controller
         string action = activate ? "activated" : "deactivated";
         _logger.LogInformation("User {Id} {Action} by {Actor}", userId, action, User.Identity?.Name);
         TempData[activate ? "Success" : "Warning"] = $"User '{user.FullName}' {action}.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    // ── POST /Users/Delete ────────────────────────────────────────────────
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = UserRoles.Admin)]
+    public async Task<IActionResult> Delete(int userId)
+    {
+        var user = await _userService.GetUserAsync(userId);
+        if (user is null) return NotFound();
+
+        // a user cannot delete the account they are signed in with
+        var me = User.Identity?.Name ?? "";
+        if (string.Equals(me, user.Email, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(me, user.FullName, StringComparison.OrdinalIgnoreCase) ||
+            User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value == userId.ToString() ||
+            string.Equals(User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value, user.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            TempData["Warning"] = "You cannot delete the account you are signed in with.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        try
+        {
+            await _userService.DeleteUserAsync(userId);
+        }
+        catch (Exception ex)
+        {
+            // normally a foreign key: the user already has history (uploads, approvals, audit entries)
+            _logger.LogWarning(ex, "User {Id} could not be deleted", userId);
+            TempData["Warning"] = $"'{user.FullName}' has activity history and cannot be deleted. Deactivate the user instead.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        _logger.LogInformation("User {Id} ({Email}) deleted by {Actor}", userId, user.Email, User.Identity?.Name);
+        TempData["Warning"] = $"User '{user.FullName}' deleted.";
         return RedirectToAction(nameof(Index));
     }
 

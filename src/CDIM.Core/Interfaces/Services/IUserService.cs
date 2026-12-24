@@ -10,6 +10,7 @@ public interface IUserService
     Task InviteUserAsync(string fullName, string email, string role, string clientAccess);
     Task UpdateUserAsync(int userId, string fullName, string role, string clientAccess);
     Task SetActiveAsync(int userId, bool isActive);
+    Task DeleteUserAsync(int userId);
     Task TouchLastActiveAsync(int userId);
     Task ChangePasswordHashAsync(int userId, string passwordHash);
 }
