@@ -131,18 +131,31 @@ public class DashboardService : IDashboardService
     }
 
     // ── Client activity overview (Dashboard) ──────────────────────────────────
-    public async Task<ClientDashboardData> GetClientDashboardAsync(int? clientId)
+    public async Task<ClientDashboardData> GetClientDashboardAsync(int? clientId, DateTime? from = null, DateTime? to = null)
     {
         var now      = DateTime.UtcNow;
         var since    = now.AddDays(-30);
         var sincePrv = now.AddDays(-60);
+        var until    = DateTime.MaxValue;
+        bool ranged  = from.HasValue || to.HasValue;
+        DateTime? dFrom = null, dTo = null;
+        if (ranged)
+        {
+            var f = (from ?? to!.Value).Date;
+            var t2 = (to ?? from!.Value).Date;
+            if (t2 < f) (f, t2) = (t2, f);
+            dFrom = f; dTo = t2;
+            since    = f;
+            until    = t2.AddDays(1);
+            sincePrv = since - (until - since);   // the period just before, same length
+        }
 
         using var conn = await _db.CreateAsync();
 
         var clients = (await conn.QueryAsync<ClientOption>(
             "SELECT ClientId, Name FROM Clients WHERE IsActive = 1 ORDER BY Name")).ToList();
 
-        var data = new ClientDashboardData { Clients = clients, AsOf = now };
+        var data = new ClientDashboardData { Clients = clients, AsOf = now, DateFrom = dFrom, DateTo = dTo };
         if (clients.Count == 0) return data;
 
         var selected = clients.FirstOrDefault(c => c.ClientId == clientId) ?? clients[0];
@@ -174,17 +187,20 @@ public class DashboardService : IDashboardService
             _                                                     => ""
         };
 
-        var current = runs.Where(r => r.UploadedAt >= since).ToList();
+        var current = runs.Where(r => r.UploadedAt >= since && r.UploadedAt < until).ToList();
         data.Total     = current.Count;
-        data.TotalPrev = runs.Count(r => r.UploadedAt < since);
+        data.TotalPrev = ranged ? runs.Count(r => r.UploadedAt < since && r.UploadedAt >= sincePrv)
+                                : runs.Count(r => r.UploadedAt < since);
         data.Completed = current.Count(r => Bucket(r.Status) == "completed");
         data.Failed    = current.Count(r => Bucket(r.Status) == "failed");
         data.Rejected  = current.Count(r => Bucket(r.Status) == "rejected");
-        data.Awaiting  = runs.Count(r => Bucket(r.Status) == "awaiting");
+        data.Awaiting  = ranged ? current.Count(r => Bucket(r.Status) == "awaiting")
+                                : runs.Count(r => Bucket(r.Status) == "awaiting");
 
         // Rows: last 30 days plus anything still awaiting approval
         data.Rows = runs
-            .Where(r => Bucket(r.Status) != "" && (r.UploadedAt >= since || Bucket(r.Status) == "awaiting"))
+            .Where(r => Bucket(r.Status) != "" && (ranged ? (r.UploadedAt >= since && r.UploadedAt < until)
+                                                          : (r.UploadedAt >= since || Bucket(r.Status) == "awaiting")))
             .Take(500)
             .Select(r =>
             {

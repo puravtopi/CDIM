@@ -13,7 +13,7 @@ public interface IDashboardService
     /// Activity overview for one client (last 30 days): stat cards, held-for-approval
     /// banner data and the Recent Processing Activities rows. clientId null = first active client.
     /// </summary>
-    Task<ClientDashboardData> GetClientDashboardAsync(int? clientId);
+    Task<ClientDashboardData> GetClientDashboardAsync(int? clientId, DateTime? from = null, DateTime? to = null);
 
     /// <summary>Process Summary for one activity (file run). Null when not found.</summary>
     Task<ActivityDetailData?> GetActivityDetailAsync(int fileRunId);
@@ -103,6 +103,9 @@ public class ClientDashboardData
     public List<string>      ActivePackages { get; set; } = new();
     public List<ActivityRow> Rows           { get; set; } = new();
     public DateTime          AsOf           { get; set; }
+    /// <summary>Date filter in use (both null = the old "last 30 days" view).</summary>
+    public DateTime?         DateFrom       { get; set; }
+    public DateTime?         DateTo         { get; set; }
 }
 
 public class RuleIssue
@@ -182,4 +185,9 @@ public class ApprovalQueueData
     public List<string> ClientNames { get; set; } = new();
     public int?    ReviewId    { get; set; }
     public ActivityDetailData? Review { get; set; }
+    /// <summary>Date filter of the queue list (both null = every pending file).</summary>
+    public DateTime? DateFrom { get; set; }
+    public DateTime? DateTo   { get; set; }
+    /// <summary>Pending files that fall outside the chosen dates.</summary>
+    public int OutsideRange { get; set; }
 }

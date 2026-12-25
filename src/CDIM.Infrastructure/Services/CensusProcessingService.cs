@@ -392,7 +392,11 @@ public class CensusProcessingService : ICensusProcessingService
         ClientPackage? outPkg = null;
         try { outPkg = await _pkgSvc.GetPackageAsync(clientPackageId); }
         catch (Exception ex) { _logger.LogWarning(ex, "Output File settings could not be loaded for package {Pkg}", clientPackageId); }
-        bool   outCsv    = string.Equals((outPkg?.OutputFormat ?? string.Empty).Trim(), "CSV", StringComparison.OrdinalIgnoreCase);
+        // The output type follows the Format dropdown only: CSV writes a .csv file, Excel writes .xlsx
+        var fmtText = (outPkg?.OutputFormat ?? string.Empty).Trim();
+        bool   outCsv    = fmtText.StartsWith("CSV", StringComparison.OrdinalIgnoreCase);
+        _logger.LogInformation("Output format for package {Pkg}: setting '{Fmt}', file name '{Name}', writing {Kind}",
+            clientPackageId, fmtText, outPkg?.OutputFileName, outCsv ? "CSV" : "Excel");
         string sheetName = CleanSheetName(outPkg?.OutputSheetName);
 
         byte[] scrubbedBytes = outCols.Count > 0

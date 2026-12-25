@@ -11,7 +11,8 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace CDIM.Web.Controllers;
 
-[Authorize(Roles = UserRoles.PackageConfigAccess)]   // Admin, PackageManager
+[Authorize(Roles = UserRoles.PackageConfigViewAccess)]   // Admin, PackageManager edit; Viewer view only
+[CDIM.Web.Filters.ViewOnlyForViewer]
 public class PackageConfigController : Controller
 {
     private readonly ILogger<PackageConfigController> _logger;
@@ -67,6 +68,23 @@ public class PackageConfigController : Controller
     // GET /PackageConfig
     public IActionResult Index() => RedirectToAction("List");
 
+    // "Mon–Fri · 2:00 PM", "Daily · 10:00 AM", "Thu · 4:00 PM" for the package list
+    private static string FormatPickup(string? days, TimeSpan? time)
+    {
+        var order = new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+        var set = (days ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(d => d.Length >= 3 ? char.ToUpper(d[0]) + d.Substring(1, 2).ToLower() : d)
+                    .Where(d => order.Contains(d)).Distinct().ToList();
+        string dayText;
+        if (set.Count == 0) dayText = "";
+        else if (set.Count == 7) dayText = "Daily";
+        else if (set.Count == 5 && new[] { "Mon", "Tue", "Wed", "Thu", "Fri" }.All(set.Contains)) dayText = "Mon–Fri";
+        else dayText = string.Join(", ", order.Where(set.Contains));
+        var timeText = time.HasValue ? DateTime.Today.Add(time.Value).ToString("h:mm tt") : "";
+        if (dayText == "" && timeText == "") return "—";
+        return dayText == "" ? timeText : timeText == "" ? dayText : dayText + " · " + timeText;
+    }
+
     // GET /PackageConfig/List
     [HttpGet]
     public async Task<IActionResult> List(string? search, string? client, string? status)
@@ -97,7 +115,8 @@ public class PackageConfigController : Controller
             ClientId           = r.ClientId,
             ClientName         = r.ClientName,
             PackageName        = r.PackageName,
-            InboundFilePattern = r.SftpInboundPath,
+            InboundFilePattern = !string.IsNullOrWhiteSpace(r.FileNamePattern) ? r.FileNamePattern! : r.SftpInboundPath,
+            PickupSchedule     = FormatPickup(r.PickupDays, r.PickupTime),
             IsActive           = r.IsActive,
             LastRunStatus      = r.LastRunStatus ?? "Never",
             LastRunWarnings    = r.LastRunWarnCount ?? 0,

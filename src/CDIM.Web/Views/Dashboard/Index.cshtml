@@ -8,6 +8,9 @@
 
     var oldest = Model.Rows.Where(r => r.Bucket == "awaiting").OrderBy(r => r.ReceivedAt).FirstOrDefault();
     int trendPct = Model.TotalPrev > 0 ? (int)Math.Round((Model.Total - Model.TotalPrev) * 100.0 / Model.TotalPrev) : 0;
+    string period = !Model.DateFrom.HasValue ? "last 30 days"
+        : Model.DateFrom == Model.DateTo ? Model.DateFrom.Value.ToString("MMM d, yyyy") + (Model.DateFrom.Value.Date == DateTime.UtcNow.Date ? " (today)" : "")
+        : Model.DateFrom.Value.ToString("MMM d") + " – " + Model.DateTo!.Value.ToString("MMM d, yyyy");
     int successRate = Model.Total > 0 ? (int)Math.Round(Model.Completed * 100.0 / Model.Total) : 0;
 
     const string CritSvg = "<svg class=\"ic\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"7.5\" fill=\"var(--danger)\"/><path d=\"M8 4v5\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle cx=\"8\" cy=\"11.6\" r=\"1.1\" fill=\"#fff\"/></svg>";
@@ -23,7 +26,17 @@
                 <option value="@c.ClientId" selected="@(c.ClientId == Model.ClientId)">@c.Name</option>
             }
         </select>
-        <p class="sub">Activity Overview · counts below are for the selected client · last 30 days · as of @Model.AsOf.ToString("MMM d, yyyy h:mm tt")</p>
+        <p class="sub">Activity Overview · counts below are for the selected client · @period · as of @Model.AsOf.ToString("MMM d, yyyy h:mm tt")</p>
+        <form method="get" class="dash-date" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+            <input type="hidden" name="clientId" value="@Model.ClientId" />
+            <label style="font-size:12px;color:var(--text-muted)">From</label>
+            <input type="date" name="from" value="@(Model.DateFrom?.ToString("yyyy-MM-dd"))" max="@DateTime.UtcNow.ToString("yyyy-MM-dd")" style="padding:5px 8px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:12.5px" />
+            <label style="font-size:12px;color:var(--text-muted)">To</label>
+            <input type="date" name="to" value="@(Model.DateTo?.ToString("yyyy-MM-dd"))" max="@DateTime.UtcNow.ToString("yyyy-MM-dd")" style="padding:5px 8px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:12.5px" />
+            <button type="submit" class="btn btn-ghost btn-sm">Apply</button>
+            <a class="btn btn-ghost btn-sm" href="@Url.Action("Index", "Dashboard", new { clientId = Model.ClientId })">Today</a>
+            <a class="btn btn-ghost btn-sm" href="@Url.Action("Index", "Dashboard", new { clientId = Model.ClientId, all = true })">Last 30 days</a>
+        </form>
     </div>
     <div class="header-actions">
         <button type="button" class="btn btn-ghost btn-sm" id="dashExport">⬇ Export</button>
@@ -46,11 +59,11 @@ else
             <span class="stat-value">@Model.Total.ToString("N0")</span>
             @if (Model.TotalPrev > 0)
             {
-                <span class="stat-delta @(trendPct >= 0 ? "up" : "warn")">@(trendPct >= 0 ? "↑" : "↓") @Math.Abs(trendPct)% vs last month</span>
+                <span class="stat-delta @(trendPct >= 0 ? "up" : "warn")">@(trendPct >= 0 ? "↑" : "↓") @Math.Abs(trendPct)% vs @(Model.DateFrom.HasValue ? "previous period" : "last month")</span>
             }
             else
             {
-                <span class="stat-note">Last 30 days</span>
+                <span class="stat-note">@(Model.DateFrom.HasValue ? period : "Last 30 days")</span>
             }
         </div>
         <div class="stat-card is-success">
@@ -184,7 +197,9 @@ else
     var ORDER = ['awaiting', 'completed', 'failed', 'rejected'];
 
     document.getElementById('clientPicker').addEventListener('change', function () {
-        location.href = '@Url.Action("Index", "Dashboard")?clientId=' + encodeURIComponent(this.value);
+        var q = new URLSearchParams(location.search);   // keep the chosen dates when the client changes
+        q.set('clientId', this.value);
+        location.href = '@Url.Action("Index", "Dashboard")?' + q.toString();
     });
 
     function fill(sel, items, keep) {

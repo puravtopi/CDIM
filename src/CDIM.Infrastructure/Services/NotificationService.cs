@@ -42,44 +42,60 @@ public class NotificationService : INotificationService
         }
     }
 
-    public async Task<IEnumerable<AppNotification>> GetRecentAsync(int take = 20)
+    // A notification belongs to a client through its package or its file run. Restricted users only get their own clients' entries.
+    private const string Joins = """
+        FROM Notifications n
+        LEFT JOIN ClientPackages cp ON cp.ClientPackageId = n.ClientPackageId
+        LEFT JOIN FileRuns       fr ON fr.FileRunId       = n.FileRunId
+        LEFT JOIN Clients         c ON c.ClientId = COALESCE(cp.ClientId, fr.ClientId)
+        """;
+
+    private static string ScopeSql(NotificationScope? scope) =>
+        scope == null || scope.Unrestricted ? "" :
+        scope.None || scope.Clients.Count == 0 ? " AND 1 = 0" :
+        " AND c.Name IN @scopeClients";
+
+    public async Task<IEnumerable<AppNotification>> GetRecentAsync(int take = 20, NotificationScope? scope = null)
     {
         try
         {
             using var conn = await _db.CreateAsync();
             var rows = await conn.QueryAsync<AppNotification>(
-                "SELECT * FROM Notifications ORDER BY CreatedAt DESC, NotificationId DESC LIMIT @take",
-                new { take = Math.Clamp(take, 1, 100) });
+                $"SELECT n.* {Joins} WHERE 1=1{ScopeSql(scope)} ORDER BY n.CreatedAt DESC, n.NotificationId DESC LIMIT @take",
+                new { take = Math.Clamp(take, 1, 100), scopeClients = scope?.Clients ?? new List<string>() });
             return rows.ToList();
         }
         catch { return Enumerable.Empty<AppNotification>(); }
     }
 
-    public async Task<(IReadOnlyList<AppNotification> Items, int Total)> GetPagedAsync(int page, int pageSize, string? severity = null, bool unreadOnly = false, string? search = null)
+    public async Task<(IReadOnlyList<AppNotification> Items, int Total)> GetPagedAsync(int page, int pageSize, string? severity = null, bool unreadOnly = false, string? search = null, NotificationScope? scope = null)
     {
         try
         {
             page     = Math.Max(1, page);
             pageSize = Math.Clamp(pageSize, 1, 200);
-            var where = "WHERE 1=1" + (string.IsNullOrWhiteSpace(severity) ? "" : " AND Severity = @severity") + (unreadOnly ? " AND IsRead = 0" : "")
-                        + (string.IsNullOrWhiteSpace(search) ? "" : " AND (Title LIKE @like OR Message LIKE @like OR Source LIKE @like)");
+            var where = "WHERE 1=1" + (string.IsNullOrWhiteSpace(severity) ? "" : " AND n.Severity = @severity") + (unreadOnly ? " AND n.IsRead = 0" : "")
+                        + (string.IsNullOrWhiteSpace(search) ? "" : " AND (n.Title LIKE @like OR n.Message LIKE @like OR n.Source LIKE @like)")
+                        + ScopeSql(scope);
             var like = "%" + (search ?? "").Trim() + "%";
+            var scopeClients = scope?.Clients ?? new List<string>();
             using var conn = await _db.CreateAsync();
-            var total = await conn.ExecuteScalarAsync<int>($"SELECT COUNT(*) FROM Notifications {where}", new { severity, like });
+            var total = await conn.ExecuteScalarAsync<int>($"SELECT COUNT(*) {Joins} {where}", new { severity, like, scopeClients });
             var rows  = await conn.QueryAsync<AppNotification>(
-                $"SELECT * FROM Notifications {where} ORDER BY CreatedAt DESC, NotificationId DESC LIMIT @take OFFSET @skip",
-                new { severity, like, take = pageSize, skip = (page - 1) * pageSize });
+                $"SELECT n.* {Joins} {where} ORDER BY n.CreatedAt DESC, n.NotificationId DESC LIMIT @take OFFSET @skip",
+                new { severity, like, scopeClients, take = pageSize, skip = (page - 1) * pageSize });
             return (rows.ToList(), total);
         }
         catch { return (new List<AppNotification>(), 0); }
     }
 
-    public async Task<int> GetUnreadCountAsync()
+    public async Task<int> GetUnreadCountAsync(NotificationScope? scope = null)
     {
         try
         {
             using var conn = await _db.CreateAsync();
-            return await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Notifications WHERE IsRead = 0");
+            return await conn.ExecuteScalarAsync<int>($"SELECT COUNT(*) {Joins} WHERE n.IsRead = 0{ScopeSql(scope)}",
+                new { scopeClients = scope?.Clients ?? new List<string>() });
         }
         catch { return 0; }
     }
@@ -94,12 +110,20 @@ public class NotificationService : INotificationService
         catch { /* ignore */ }
     }
 
-    public async Task MarkAllReadAsync()
+    public async Task MarkAllReadAsync(NotificationScope? scope = null)
     {
         try
         {
             using var conn = await _db.CreateAsync();
-            await conn.ExecuteAsync("UPDATE Notifications SET IsRead = 1 WHERE IsRead = 0");
+            if (scope == null || scope.Unrestricted)
+            {
+                await conn.ExecuteAsync("UPDATE Notifications SET IsRead = 1 WHERE IsRead = 0");
+                return;
+            }
+            // only the entries this user can see
+            await conn.ExecuteAsync(
+                $"UPDATE Notifications SET IsRead = 1 WHERE IsRead = 0 AND NotificationId IN (SELECT NotificationId FROM (SELECT n.NotificationId {Joins} WHERE 1=1{ScopeSql(scope)}) x)",
+                new { scopeClients = scope.Clients });
         }
         catch { /* ignore */ }
     }

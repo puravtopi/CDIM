@@ -28,8 +28,11 @@ public static class UserRoles
     public const string PackageManager = "PackageManager";
     public const string FileProcessingAccess = "Admin,PackageManager,Processor";
     public const string ApprovalAccess = "Admin,ProcessManager";
-    public const string UserManagementAccess = "Admin,ProcessManager";
+    public const string UserManagementAccess = "Admin";
+    public const string ClientManagementAccess = "Admin";
     public const string PackageConfigAccess = "Admin,PackageManager";
+    /// <summary>Package Config screens: Admin and Package Manager edit, Viewer may only look (writes are blocked by ViewOnlyForViewer).</summary>
+    public const string PackageConfigViewAccess = "Admin,PackageManager,Viewer";
 
     public static readonly string[] All = [Admin, ProcessManager, Processor, Viewer, PackageManager];
     public const string AllStr = "Admin, ProcessManager, Processor, Viewer, PackageManager";

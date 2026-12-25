@@ -13,6 +13,14 @@
 </div>
 
 <div class="panel">
+    <form id="jq-dates" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--border,#e5e7eb)" onsubmit="return false">
+        <label style="font-size:12px;color:var(--text-muted,#6b7280)">Started from</label>
+        <input type="date" id="jq-from" style="padding:5px 8px;border:1px solid var(--border,#e5e7eb);border-radius:8px;font:inherit;font-size:12.5px" />
+        <label style="font-size:12px;color:var(--text-muted,#6b7280)">to</label>
+        <input type="date" id="jq-to" style="padding:5px 8px;border:1px solid var(--border,#e5e7eb);border-radius:8px;font:inherit;font-size:12.5px" />
+        <button type="button" class="btn btn-ghost btn-sm" id="jq-today">Today</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="jq-all">All</button>
+    </form>
     <div class="panel-header">
         <h2>Files</h2>
         <span class="panel-sub">You can use other screens or close the browser while files process. Come back here to see the progress.</span>
@@ -40,6 +48,12 @@
 <script>
 (function () {
     var url = '@Url.Action("JobsStatus")';
+    var fromEl = document.getElementById('jq-from'), toEl = document.getElementById('jq-to');
+    function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+    fromEl.value = toEl.value = today();      // default: today's files
+    fromEl.max = toEl.max = today();
+    document.getElementById('jq-today').addEventListener('click', function () { fromEl.value = toEl.value = today(); });
+    document.getElementById('jq-all').addEventListener('click', function () { fromEl.value = toEl.value = ''; });
     var body = document.getElementById('jq-body'), count = document.getElementById('jq-count');
     function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
     function fmt(s) { var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
@@ -51,7 +65,7 @@
     function render(d) {
         count.textContent = d.running + ' processing now';
         if (!d.items.length) {
-            body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--text-muted,#6b7280)">No files are being processed.</td></tr>';
+            body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--text-muted,#6b7280)">No files for these dates.</td></tr>';
             return;
         }
         body.innerHTML = d.items.map(function (j) {
@@ -69,7 +83,8 @@
         }).join('');
     }
     function poll() {
-        fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        var q = (fromEl.value || toEl.value) ? '?from=' + encodeURIComponent(fromEl.value) + '&to=' + encodeURIComponent(toEl.value) : '';
+        fetch(url + q, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (r) { return r.json(); }).then(render).catch(function () {})
             .then(function () { setTimeout(poll, 2000); });
     }

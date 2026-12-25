@@ -8,7 +8,8 @@ using System.Text.Json.Nodes;
 
 namespace CDIM.Web.Controllers;
 
-[Authorize(Roles = UserRoles.PackageConfigAccess)]
+[Authorize(Roles = UserRoles.PackageConfigViewAccess)]   // Admin, PackageManager edit; Viewer view only
+[CDIM.Web.Filters.ViewOnlyForViewer]
 public class OutputMappingController : Controller
 {
     private readonly IOutputColumnService  _ocSvc;

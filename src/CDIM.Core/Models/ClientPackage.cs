@@ -65,6 +65,9 @@ public class PackageListRow
     public string   ClientName         { get; set; } = string.Empty;
     public string   PackageName        { get; set; } = string.Empty;
     public string   SftpInboundPath    { get; set; } = string.Empty;
+    public string?  FileNamePattern    { get; set; }
+    public string?  PickupDays         { get; set; }
+    public TimeSpan? PickupTime        { get; set; }
     public bool     IsActive           { get; set; }
 
     // Last-run fields (nullable — package may never have run)

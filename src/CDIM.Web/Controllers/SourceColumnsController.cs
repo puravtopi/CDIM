@@ -6,7 +6,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CDIM.Web.Controllers;
 
-[Authorize(Roles = UserRoles.PackageConfigAccess)]
+[Authorize(Roles = UserRoles.PackageConfigViewAccess)]   // Admin, PackageManager edit; Viewer view only
+[CDIM.Web.Filters.ViewOnlyForViewer]
 public class SourceColumnsController : Controller
 {
     private readonly ISourceFieldService   _fieldService;

@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("CDIM.Data")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c1408c7a78c5a31c8c5d91dd42c2491293402a0a")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+938abeb1e45f45516a46b87e2d475b980363bf84")]
 [assembly: System.Reflection.AssemblyProductAttribute("CDIM.Data")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CDIM.Data")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

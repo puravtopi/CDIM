@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CDIM.Web.Controllers;
 
-[Authorize(Roles = UserRoles.UserManagementAccess)]  // Admin, ProcessManager
+[Authorize(Roles = UserRoles.UserManagementAccess)]  // Admin only
 public class UsersController : Controller
 {
     private readonly IUserService            _userService;

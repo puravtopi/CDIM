@@ -28,13 +28,28 @@ public class ApprovalController : Controller
 
     // GET /Approval            -> Queue tab
     // GET /Approval?review=14  -> Review tab for that activity
-    public async Task<IActionResult> Index(int? review)
+    public async Task<IActionResult> Index(int? review, string? from, string? to, bool all = false)
     {
         ViewData["Title"] = "Approval Queue";
 
         var items = await _dashboard.GetApprovalQueueAsync();
         items = items.Where(i => CDIM.Web.Filters.ClientScope.Has(User, i.ClientName)).ToList();   // only the user's clients
-        ViewData["PendingApprovals"] = items.Count;
+        ViewData["PendingApprovals"] = items.Count;   // the menu badge always counts every pending file
+
+        // default = files received today; pick dates to see earlier ones; all=true lists every pending file
+        DateTime? dFrom = ParseDay(from), dTo = ParseDay(to);
+        if (!all && !dFrom.HasValue && !dTo.HasValue) dFrom = dTo = DateTime.UtcNow.Date;
+        if (all) dFrom = dTo = null;
+        int outside = 0;
+        if (dFrom.HasValue || dTo.HasValue)
+        {
+            var f = (dFrom ?? dTo!.Value).Date; var t2 = (dTo ?? dFrom!.Value).Date;
+            if (t2 < f) (f, t2) = (t2, f);
+            dFrom = f; dTo = t2;
+            var inRange = items.Where(i => i.ReceivedAt >= f && i.ReceivedAt < t2.AddDays(1)).ToList();
+            outside = items.Count - inRange.Count;
+            items = inRange;
+        }
 
         var data = new ApprovalQueueData
         {
@@ -42,12 +57,18 @@ public class ApprovalController : Controller
             RoleLabel   = User.IsInRole("Admin") ? "Admin" : "Process Manager",
             ClientNames = items.Select(i => i.ClientName).Distinct().OrderBy(n => n).ToList(),
             ReviewId    = review,
+            DateFrom    = dFrom,
+            DateTo      = dTo,
+            OutsideRange = outside,
         };
         if (review.HasValue)
             data.Review = await _dashboard.GetActivityDetailAsync(review.Value);
 
         return View(data);
     }
+
+    private static DateTime? ParseDay(string? s) =>
+        DateTime.TryParseExact(s, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d.Date : null;
 
     // POST /Approval/Approve
     [HttpPost]

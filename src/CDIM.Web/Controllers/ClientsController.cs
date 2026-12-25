@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CDIM.Web.Controllers;
 
-[Authorize(Roles = UserRoles.PackageConfigAccess)]   // Admin, PackageManager
+[Authorize(Roles = UserRoles.ClientManagementAccess)]   // Admin only
 public class ClientsController : Controller
 {
     private readonly IClientService _clients;

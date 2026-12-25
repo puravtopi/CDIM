@@ -94,7 +94,7 @@
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        padding: 4px 10px;
+        padding: 3px 11px;
         border-radius: 20px;
         font-size: 12px;
         font-weight: 600;
@@ -102,18 +102,23 @@
     }
 
         .run-status.completed {
-            background: #dcfce7;
-            color: #15803d;
+            background: #d8f6e6;
+            color: #1b9a5a;
         }
 
         .run-status.comp-warn {
-            background: #dcfce7;
-            color: #15803d;
+            background: #d8f6e6;
+            color: #1b9a5a;
         }
 
         .run-status.awaiting {
-            background: #fef3c7;
-            color: #92400e;
+            background: #fdebd2;
+            color: #c27a12;
+        }
+
+        .run-status.processing {
+            background: #e0ecff;
+            color: #1d4ed8;
         }
 
         .run-status.failed {
@@ -245,21 +250,31 @@
                     string runClass, runLabel;
                     switch (item.LastRunStatus)
                     {
-                        case "Completed" when item.LastRunWarnings > 0:
+                        case "Completed" or "Delivered" or "Approved" when item.LastRunWarnings > 0:
                             runClass = "comp-warn";
                             runLabel = $"Completed · {item.LastRunWarnings} warnings";
                             break;
-                        case "Completed":
+                        case "Completed" or "Delivered" or "Approved":
                             runClass = "completed";
                             runLabel = "Completed";
                             break;
                         case "AwaitingApproval":
+                        case "PendingApproval":
                             runClass = "awaiting";
                             runLabel = "Awaiting Approval";
                             break;
                         case "Failed":
                             runClass = "failed";
                             runLabel = "Failed";
+                            break;
+                        case "Rejected":
+                            runClass = "failed";
+                            runLabel = "Rejected";
+                            break;
+                        case "Uploaded":
+                        case "Validating":
+                            runClass = "processing";
+                            runLabel = item.LastRunStatus == "Uploaded" ? "Uploaded" : "Validating";
                             break;
                         default:
                             runClass = "never";

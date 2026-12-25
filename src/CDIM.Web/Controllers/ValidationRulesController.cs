@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CDIM.Web.Controllers;
 
+[Microsoft.AspNetCore.Authorization.Authorize(Roles = UserRoles.PackageConfigViewAccess)]   // Admin, PackageManager edit; Viewer view only
+[CDIM.Web.Filters.ViewOnlyForViewer]
 public class ValidationRulesController : Controller
 {
     private readonly IValidationRuleService _ruleService;

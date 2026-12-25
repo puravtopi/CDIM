@@ -37,12 +37,17 @@ public class DashboardController : Controller
     }
 
     // GET /Dashboard?clientId=3  — client activity overview (all data from DB)
-    public async Task<IActionResult> Index(int? clientId)
+    public async Task<IActionResult> Index(int? clientId, string? from, string? to, bool all = false)
     {
         ViewData["Title"]    = "Dashboard";
         ViewData["UserRole"] = GetUserRole();
 
-        var data = await _dashboardSvc.GetClientDashboardAsync(clientId);
+        // default = today's data; a date (or range) shows past days; all=true keeps the old last-30-days view
+        DateTime? dFrom = ParseDay(from), dTo = ParseDay(to);
+        if (!all && !dFrom.HasValue && !dTo.HasValue) dFrom = dTo = DateTime.UtcNow.Date;
+        if (all) dFrom = dTo = null;
+
+        var data = await _dashboardSvc.GetClientDashboardAsync(clientId, dFrom, dTo);
 
         // Client access: show only the user's clients; fall back to the first permitted one
         var allowedClients = CDIM.Web.Filters.ClientScope.Allowed(User);
@@ -52,7 +57,7 @@ public class DashboardController : Controller
             if (!allowedClients.Contains(data.ClientName))
             {
                 if (permitted.Count > 0)
-                    data = await _dashboardSvc.GetClientDashboardAsync(permitted[0].ClientId);
+                    data = await _dashboardSvc.GetClientDashboardAsync(permitted[0].ClientId, dFrom, dTo);
                 else
                 {
                     data.Rows.Clear();
@@ -68,6 +73,9 @@ public class DashboardController : Controller
         return View(data);
     }
 
+    private static DateTime? ParseDay(string? s) =>
+        DateTime.TryParseExact(s, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d.Date : null;
+
     // GET /Dashboard/Activity/12 — Process Summary for one activity
     [HttpGet]
     public async Task<IActionResult> Activity(int id)
@@ -80,13 +88,26 @@ public class DashboardController : Controller
         return View(data);
     }
 
+    // Which notifications this user may see: the roles that take part in processing, limited to their Client Access
+    private CDIM.Core.Models.NotificationScope NoteScope()
+    {
+        bool takesPart = User.IsInRole("Admin") || User.IsInRole("ProcessManager") || User.IsInRole("PackageManager") || User.IsInRole("Processor");
+        var allowed = CDIM.Web.Filters.ClientScope.Allowed(User);
+        return new CDIM.Core.Models.NotificationScope
+        {
+            None         = !takesPart,
+            Unrestricted = takesPart && (User.IsInRole("Admin") || allowed == null),
+            Clients      = allowed?.ToList() ?? new List<string>(),
+        };
+    }
+
     // GET /Dashboard/AllNotifications?page=1&severity=error&unreadOnly=true  - full notification history
     [HttpGet]
     public async Task<IActionResult> AllNotifications(int page = 1, string? severity = null, bool unreadOnly = false, string? search = null, int pageSize = 25)
     {
         ViewData["Title"] = "Notifications";
         if (pageSize != 10 && pageSize != 25 && pageSize != 50 && pageSize != 100) pageSize = 25;
-        var (items, total) = await _notes.GetPagedAsync(page, pageSize, severity, unreadOnly, search);
+        var (items, total) = await _notes.GetPagedAsync(page, pageSize, severity, unreadOnly, search, NoteScope());
         ViewBag.Items      = items;
         ViewBag.Total      = total;
         ViewBag.Page       = Math.Max(1, page);
@@ -94,7 +115,7 @@ public class DashboardController : Controller
         ViewBag.Severity   = severity ?? string.Empty;
         ViewBag.UnreadOnly = unreadOnly;
         ViewBag.Search     = search ?? string.Empty;
-        ViewBag.Unread     = await _notes.GetUnreadCountAsync();
+        ViewBag.Unread     = await _notes.GetUnreadCountAsync(NoteScope());
         return View();
     }
 
@@ -103,8 +124,8 @@ public class DashboardController : Controller
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Notifications(int take = 20)
     {
-        var items  = await _notes.GetRecentAsync(take);
-        var unread = await _notes.GetUnreadCountAsync();
+        var items  = await _notes.GetRecentAsync(take, NoteScope());
+        var unread = await _notes.GetUnreadCountAsync(NoteScope());
         return Json(new
         {
             unread,
@@ -127,7 +148,7 @@ public class DashboardController : Controller
     public async Task<IActionResult> MarkNotificationsRead(int? id)
     {
         if (id.HasValue) await _notes.MarkReadAsync(id.Value);
-        else             await _notes.MarkAllReadAsync();
+        else             await _notes.MarkAllReadAsync(NoteScope());
         return Json(new { success = true });
     }
 

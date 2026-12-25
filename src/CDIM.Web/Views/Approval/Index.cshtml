@@ -56,6 +56,19 @@
             <h2>Awaiting Approval (@n)</h2>
             <span class="panel-sub">Oldest first · hover the icons for counts · click a file to open it on the Review tab</span>
         </div>
+        <form method="get" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--border)">
+            <label style="font-size:12px;color:var(--text-muted)">Received from</label>
+            <input type="date" name="from" value="@(Model.DateFrom?.ToString("yyyy-MM-dd"))" max="@DateTime.UtcNow.ToString("yyyy-MM-dd")" style="padding:5px 8px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:12.5px" />
+            <label style="font-size:12px;color:var(--text-muted)">to</label>
+            <input type="date" name="to" value="@(Model.DateTo?.ToString("yyyy-MM-dd"))" max="@DateTime.UtcNow.ToString("yyyy-MM-dd")" style="padding:5px 8px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:12.5px" />
+            <button type="submit" class="btn btn-ghost btn-sm">Apply</button>
+            <a class="btn btn-ghost btn-sm" href="@Url.Action("Index", "Approval")">Today</a>
+            <a class="btn btn-ghost btn-sm" href="@Url.Action("Index", "Approval", new { all = true })">All pending</a>
+            <span style="font-size:12px;color:var(--text-muted)">
+                @(Model.DateFrom.HasValue ? (Model.DateFrom == Model.DateTo ? Model.DateFrom.Value.ToString("MMM d, yyyy") + (Model.DateFrom.Value.Date == DateTime.UtcNow.Date ? " (today)" : "") : Model.DateFrom.Value.ToString("MMM d") + " – " + Model.DateTo!.Value.ToString("MMM d, yyyy")) : "All pending files")
+                @if (Model.OutsideRange > 0) { <text> · @Model.OutsideRange more pending on other dates</text> }
+            </span>
+        </form>
         <div class="dash-table-wrap">
             <table class="data-table dash-table">
                 <thead>
@@ -95,7 +108,7 @@
                     }
                     @if (n == 0)
                     {
-                        <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:28px">Nothing is waiting for approval.</td></tr>
+                        <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:28px">@(Model.DateFrom.HasValue ? "Nothing is waiting for approval on these dates." : "Nothing is waiting for approval.")</td></tr>
                     }
                 </tbody>
             </table>

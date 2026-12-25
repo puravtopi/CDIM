@@ -1,0 +1,19 @@
+﻿2026-12-25 10:07:03.055 | INFO  | PickupWorker | CDIM Pickup Service started (checks the Pickup Schedule every minute)
+2026-12-25 10:07:03.509 | INFO  | Lifetime | Application started. Press Ctrl+C to shut down.
+2026-12-25 10:07:03.611 | INFO  | Lifetime | Hosting environment: Production
+2026-12-25 10:07:03.844 | INFO  | Lifetime | Content root path: E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Worker
+2026-12-25 10:07:13.204 | INFO  | PickupWorker | Schedule check started
+2026-12-25 10:07:16.220 | INFO  | PickupService | Pickup schedule due for package 15 (PP 1.0) - running
+2026-12-25 10:10:01.056 | INFO  | CensusProcessingService | Processing 'PP-12242026.xlsx' | PackageId=15 | Rules loaded=1
+2026-12-25 10:11:18.150 | INFO  | CensusProcessingService | Source columns: Employment SSN, Last Name, First Name, Middle Name, Address1, Address2, City, State (Label), Zip, Country, DOB, Gender, Home Phone, Email Address, Employee Status, Employment Status Effective Date, Hire Date, Rehire Date, Termination Date, Salary, Employee ID, Job Description, Job Code, Department ID, Pay Group, Termination Reason, Employment Type, Business Unit (Label), Salary Mode
+2026-12-25 10:11:49.411 | INFO  | CensusProcessingService | Result: Total=200000 Scrubbed=199680 ErrorRows=320 ErrorEvents=640 Warnings=0
+2026-12-25 10:11:49.444 | INFO  | CensusProcessingService | Output format for package 15: setting 'Excel', file name 'Census-PP-{MMddyyyy}_ToBeLoaded.xlsx', writing Excel
+2026-12-25 10:12:42.212 | INFO  | FileRunService | FileRun 59 saved — 200000 records, 640 errors, 0 warnings
+2026-12-25 10:12:42.254 | INFO  | FileRunService | FileRun 59 submitted for approval
+2026-12-25 10:12:42.369 | INFO  | PickupService | Pickup schedule due for package 14 (UE 3.0) - running
+2026-12-25 10:13:03.554 | INFO  | PickupWorker | Schedule check finished in 350351 ms
+2026-12-25 10:14:05.677 | INFO  | PickupWorker | Schedule check started
+2026-12-25 10:14:08.708 | INFO  | PickupService | Pickup schedule due for package 15 (PP 1.0) - running
+2026-12-25 10:14:10.366 | INFO  | PickupWorker | Schedule check finished in 5033 ms
+2026-12-25 10:15:10.374 | INFO  | PickupWorker | Schedule check started
+2026-12-25 10:15:10.505 | INFO  | PickupWorker | Schedule check finished in 128 ms

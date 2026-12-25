@@ -18,7 +18,8 @@
     var canProcess  = User.IsInRole("Admin") || User.IsInRole("PackageManager") || User.IsInRole("Processor");
     var canApprove  = User.IsInRole("Admin") || User.IsInRole("ProcessManager");
     var canConfig   = User.IsInRole("Admin") || User.IsInRole("PackageManager");
-    var canUsers    = User.IsInRole("Admin") || User.IsInRole("ProcessManager");
+    var canUsers    = User.IsInRole("Admin");
+    var canViewConfig = canConfig || User.IsInRole("Viewer");   // Viewer: Package Config is view only
 }
 <div class="app-shell">
     <!-- ── SIDEBAR ── -->
@@ -59,7 +60,7 @@
             </a>
             }
           @*   <span class="nav-section">Config</span> *@
-            @if (canConfig)
+            @if (canViewConfig)
             {
             <a asp-controller="PackageConfig" asp-action="Index"
                class="nav-item @(ctrl == "packageconfig" ? "active" : "")">
@@ -210,6 +211,13 @@
     .btn-icon.icon-warning            { color: #d97706; border-color: #fcd34d; }
     .btn-icon.icon-warning:hover      { background: #fffbeb; }
     .btn-icon svg                     { pointer-events: none; }
+    /* Delete / remove icon buttons: red trash icon everywhere */
+    .btn-icon[title^="Delete"], .btn-icon[title^="Remove"], .vr-btn-icon[title^="Delete"], .vr-btn-icon[title^="Remove"] {
+        color: #dc2626 !important; border-color: var(--border,#e3e7ed) !important; background: #fff !important;
+    }
+    .btn-icon[title^="Delete"]:hover, .btn-icon[title^="Remove"]:hover, .vr-btn-icon[title^="Delete"]:hover, .vr-btn-icon[title^="Remove"]:hover {
+        background: #fef2f2 !important; color: #dc2626 !important; border-color: #fca5a5 !important;
+    }
 </style>
 <script>
 (function () {
@@ -476,6 +484,41 @@
         window.cdimConfirm(msg(), { title: 'Files are still processing', okText: 'Sign out anyway', cancelText: 'Stay signed in', danger: true })
             .then(function (ok) { if (!ok) return; f.dataset.confirmed = '1'; window.cdimNavigating = true; f.submit(); });
     }, true);
+})();
+</script>
+}
+@if (User.IsInRole("Viewer") && !User.IsInRole("Admin") && !User.IsInRole("PackageManager"))
+{
+<script>
+/* Viewer: Package Config is view only. The server refuses every change; this just hides the buttons that would try. */
+(function () {
+    if (!/^\/(PackageConfig|SourceColumns|OutputMapping|ValidationRules)/i.test(location.pathname)) return;
+    var ACTION = /^[^a-z]*(save|add|delete|remove|import|invite|submit|clear|test|run|browse|fill|new|read header|edit|upload|reset)/i;
+    function sweep() {
+        document.querySelectorAll('.main-area button, .main-area a.btn, .main-area .btn-icon').forEach(function (el) {
+            if (el.dataset.viewOnly) return;
+            var txt = (el.textContent || '').trim(), ttl = el.getAttribute('title') || '';
+            if (el.classList.contains('btn-icon') || ACTION.test(txt) || /edit|delete|remove/i.test(ttl)) { el.style.display = 'none'; el.dataset.viewOnly = '1'; }
+        });
+        if (/^\/PackageConfig\/Client/i.test(location.pathname) || !/^\/PackageConfig/i.test(location.pathname))
+        document.querySelectorAll('.main-area input:not([type=hidden]), .main-area select, .main-area textarea').forEach(function (el) {
+            if (el.id === 'cdim-search') return;
+            el.setAttribute('disabled', 'disabled');
+        });
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        var main = document.querySelector('.main-area .content, .main-area');
+        if (main && !document.getElementById('view-only-note')) {
+            var n = document.createElement('div');
+            n.id = 'view-only-note';
+            n.style.cssText = 'margin:12px 0;padding:10px 14px;border-radius:8px;background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;font:600 13px system-ui,sans-serif';
+            n.textContent = 'View only - your role can look at the package configuration but cannot change it.';
+            var c = document.querySelector('.main-area .content') || main.children[1] || main.firstChild;
+            c.parentNode.insertBefore(n, c);
+        }
+        sweep();
+        new MutationObserver(sweep).observe(document.body, { childList: true, subtree: true });
+    });
 })();
 </script>
 }

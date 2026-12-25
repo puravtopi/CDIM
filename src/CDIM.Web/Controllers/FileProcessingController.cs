@@ -323,13 +323,24 @@ public class FileProcessingController : Controller
 
     // GET /FileProcessing/JobsStatus  (AJAX)
     [HttpGet]
-    public IActionResult JobsStatus()
+    public IActionResult JobsStatus(string? from = null, string? to = null)
     {
+        DateTime? dFrom = DateTime.TryParseExact(from, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var fd) ? fd.Date : null;
+        DateTime? dTo   = DateTime.TryParseExact(to,   "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var td) ? td.Date : null;
         // forget finished jobs after a day
         foreach (var old in AllJobs.Values.Where(j => j.FinishedAt.HasValue && j.FinishedAt.Value < DateTime.Now.AddHours(-24)).ToList())
             AllJobs.TryRemove(old.JobId, out _);
 
-        var items = AllJobs.Values.Where(CanSee).OrderByDescending(j => j.StartedAt).Select(j => new
+        var visibleJobs = AllJobs.Values.Where(CanSee).ToList();
+        int runningNow = visibleJobs.Count(j => j.Status == "Running");   // the leave-warning counts every running file, whatever the date filter
+        // date filter on the list (a file still running is always listed)
+        if (dFrom.HasValue || dTo.HasValue)
+        {
+            var f = (dFrom ?? dTo!.Value).Date; var t2 = (dTo ?? dFrom!.Value).Date;
+            if (t2 < f) (f, t2) = (t2, f);
+            visibleJobs = visibleJobs.Where(j => j.Status == "Running" || (j.StartedAt >= f && j.StartedAt < t2.AddDays(1))).ToList();
+        }
+        var items = visibleJobs.OrderByDescending(j => j.StartedAt).Select(j => new
         {
             jobId    = j.JobId,
             file     = j.FileName,
@@ -346,7 +357,7 @@ public class FileProcessingController : Controller
             resultUrl   = j.Status == "Done" ? Url.Action("Validate", new { runKey = j.RunKey }) : null,
             retryUrl    = j.Status == "Failed" ? Url.Action("Upload", new { clientId = j.ClientId, packageId = j.PackageId }) : null
         }).ToList();
-        return Json(new { running = items.Count(i => i.status == "Running"), items });
+        return Json(new { running = runningNow, items });
     }
 
     // Runs on a background thread (own DI scope / DB connection); the page that started it is already gone

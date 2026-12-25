@@ -260,3 +260,251 @@
 2026-12-24 14:00:38.263 | INFO  | FileRunService | FileRun 44 saved — 1499 records, 2 errors, 0 warnings
 2026-12-24 14:00:38.283 | INFO  | FileRunService | FileRun 44 submitted for approval
 2026-12-24 14:00:38.335 | INFO  | PickupWorker | Schedule check finished in 8199 ms
+2026-12-24 14:14:35.186 | INFO  | PickupWorker | CDIM Pickup Service started (checks the Pickup Schedule every minute)
+2026-12-24 14:14:35.274 | INFO  | Lifetime | Application started. Press Ctrl+C to shut down.
+2026-12-24 14:14:35.278 | INFO  | Lifetime | Hosting environment: Production
+2026-12-24 14:14:35.280 | INFO  | Lifetime | Content root path: E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Worker
+2026-12-24 14:14:45.245 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:14:46.710 | INFO  | PickupWorker | Schedule check finished in 1464 ms
+2026-12-24 14:15:46.704 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:15:46.778 | INFO  | PickupWorker | Schedule check finished in 74 ms
+2026-12-24 14:16:46.801 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:16:46.887 | INFO  | PickupService | Pickup schedule due for package 15 (PP 1.0) - running
+2026-12-24 14:18:33.726 | INFO  | CensusProcessingService | Processing 'PP-12172026.xlsx' | PackageId=15 | Rules loaded=1
+2026-12-24 14:19:45.056 | INFO  | CensusProcessingService | Source columns: Employment SSN, Last Name, First Name, Middle Name, Address1, Address2, City, State (Label), Zip, Country, DOB, Gender, Home Phone, Email Address, Employee Status, Employment Status Effective Date, Hire Date, Rehire Date, Termination Date, Salary, Employee ID, Job Description, Job Code, Department ID, Pay Group, Termination Reason, Employment Type, Business Unit (Label), Salary Mode
+2026-12-24 14:20:12.442 | INFO  | CensusProcessingService | Result: Total=200000 Scrubbed=199680 ErrorRows=320 ErrorEvents=640 Warnings=0
+2026-12-24 14:20:42.362 | INFO  | FileRunService | FileRun 45 saved — 200000 records, 640 errors, 0 warnings
+2026-12-24 14:20:42.411 | INFO  | FileRunService | FileRun 45 submitted for approval
+2026-12-24 14:20:43.461 | INFO  | CensusProcessingService | Processing 'PP-12252026.xlsx' | PackageId=15 | Rules loaded=1
+2026-12-24 14:20:44.430 | INFO  | CensusProcessingService | Source columns: Employment SSN, Last Name, First Name, Middle Name, Address1, Address2, City, State (Label), Zip, Country, DOB, Gender, Home Phone, Email Address, Employee Status, Employment Status Effective Date, Hire Date, Rehire Date, Termination Date, Salary, Employee ID, Job Description, Job Code, Department ID, Pay Group, Termination Reason, Employment Type, Business Unit (Label), Salary Mode
+2026-12-24 14:20:44.647 | INFO  | CensusProcessingService | Result: Total=1499 Scrubbed=1498 ErrorRows=1 ErrorEvents=2 Warnings=0
+2026-12-24 14:20:44.840 | INFO  | FileRunService | FileRun 46 saved — 1499 records, 2 errors, 0 warnings
+2026-12-24 14:20:44.848 | INFO  | FileRunService | FileRun 46 submitted for approval
+2026-12-24 14:20:44.906 | INFO  | PickupWorker | Schedule check finished in 238110 ms
+2026-12-24 14:21:44.920 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:21:44.997 | INFO  | PickupService | Pickup schedule due for package 15 (PP 1.0) - running
+2026-12-24 14:21:46.104 | INFO  | CensusProcessingService | Processing 'PP-12242026.xlsx' | PackageId=15 | Rules loaded=1
+2026-12-24 14:21:47.008 | INFO  | CensusProcessingService | Source columns: Employment SSN, Last Name, First Name, Middle Name, Address1, Address2, City, State (Label), Zip, Country, DOB, Gender, Home Phone, Email Address, Employee Status, Employment Status Effective Date, Hire Date, Rehire Date, Termination Date, Salary, Employee ID, Job Description, Job Code, Department ID, Pay Group, Termination Reason, Employment Type, Business Unit (Label), Salary Mode
+2026-12-24 14:21:47.233 | INFO  | CensusProcessingService | Result: Total=1499 Scrubbed=1498 ErrorRows=1 ErrorEvents=2 Warnings=0
+2026-12-24 14:21:47.481 | INFO  | FileRunService | FileRun 47 saved — 1499 records, 2 errors, 0 warnings
+2026-12-24 14:21:47.494 | INFO  | FileRunService | FileRun 47 submitted for approval
+2026-12-24 14:21:48.364 | INFO  | CensusProcessingService | Processing 'PP-12252026.xlsx' | PackageId=15 | Rules loaded=1
+2026-12-24 14:21:49.015 | INFO  | CensusProcessingService | Source columns: Employment SSN, Last Name, First Name, Middle Name, Address1, Address2, City, State (Label), Zip, Country, DOB, Gender, Home Phone, Email Address, Employee Status, Employment Status Effective Date, Hire Date, Rehire Date, Termination Date, Salary, Employee ID, Job Description, Job Code, Department ID, Pay Group, Termination Reason, Employment Type, Business Unit (Label), Salary Mode
+2026-12-24 14:21:49.205 | INFO  | CensusProcessingService | Result: Total=1499 Scrubbed=1498 ErrorRows=1 ErrorEvents=2 Warnings=0
+2026-12-24 14:21:49.377 | INFO  | FileRunService | FileRun 48 saved — 1499 records, 2 errors, 0 warnings
+2026-12-24 14:21:49.387 | INFO  | FileRunService | FileRun 48 submitted for approval
+2026-12-24 14:21:49.435 | INFO  | PickupWorker | Schedule check finished in 4515 ms
+2026-12-24 14:22:49.450 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:22:49.529 | INFO  | PickupWorker | Schedule check finished in 79 ms
+2026-12-24 14:23:49.534 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:23:49.623 | INFO  | PickupWorker | Schedule check finished in 89 ms
+2026-12-24 14:24:49.631 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:24:49.693 | INFO  | PickupService | Pickup schedule due for package 15 (PP 1.0) - running
+2026-12-24 14:24:50.393 | INFO  | CensusProcessingService | Processing 'PP-12232026.xlsx' | PackageId=15 | Rules loaded=1
+2026-12-24 14:24:50.946 | INFO  | CensusProcessingService | Source columns: Employment SSN, Last Name, First Name, Middle Name, Address1, Address2, City, State (Label), Zip, Country, DOB, Gender, Home Phone, Email Address, Employee Status, Employment Status Effective Date, Hire Date, Rehire Date, Termination Date, Salary, Employee ID, Job Description, Job Code, Department ID, Pay Group, Termination Reason, Employment Type, Business Unit (Label), Salary Mode
+2026-12-24 14:24:51.221 | INFO  | CensusProcessingService | Result: Total=1499 Scrubbed=1498 ErrorRows=1 ErrorEvents=2 Warnings=0
+2026-12-24 14:24:51.466 | INFO  | FileRunService | FileRun 49 saved — 1499 records, 2 errors, 0 warnings
+2026-12-24 14:24:51.490 | INFO  | FileRunService | FileRun 49 submitted for approval
+2026-12-24 14:24:52.236 | INFO  | CensusProcessingService | Processing 'PP-12242026.xlsx' | PackageId=15 | Rules loaded=1
+2026-12-24 14:24:52.809 | INFO  | CensusProcessingService | Source columns: Employment SSN, Last Name, First Name, Middle Name, Address1, Address2, City, State (Label), Zip, Country, DOB, Gender, Home Phone, Email Address, Employee Status, Employment Status Effective Date, Hire Date, Rehire Date, Termination Date, Salary, Employee ID, Job Description, Job Code, Department ID, Pay Group, Termination Reason, Employment Type, Business Unit (Label), Salary Mode
+2026-12-24 14:24:53.018 | INFO  | CensusProcessingService | Result: Total=1499 Scrubbed=1498 ErrorRows=1 ErrorEvents=2 Warnings=0
+2026-12-24 14:24:53.228 | INFO  | FileRunService | FileRun 50 saved — 1499 records, 2 errors, 0 warnings
+2026-12-24 14:24:53.241 | INFO  | FileRunService | FileRun 50 submitted for approval
+2026-12-24 14:24:53.959 | INFO  | CensusProcessingService | Processing 'PP-12252026.xlsx' | PackageId=15 | Rules loaded=1
+2026-12-24 14:24:54.600 | INFO  | CensusProcessingService | Source columns: Employment SSN, Last Name, First Name, Middle Name, Address1, Address2, City, State (Label), Zip, Country, DOB, Gender, Home Phone, Email Address, Employee Status, Employment Status Effective Date, Hire Date, Rehire Date, Termination Date, Salary, Employee ID, Job Description, Job Code, Department ID, Pay Group, Termination Reason, Employment Type, Business Unit (Label), Salary Mode
+2026-12-24 14:24:54.785 | INFO  | CensusProcessingService | Result: Total=1499 Scrubbed=1498 ErrorRows=1 ErrorEvents=2 Warnings=0
+2026-12-24 14:24:54.927 | INFO  | FileRunService | FileRun 51 saved — 1499 records, 2 errors, 0 warnings
+2026-12-24 14:24:54.942 | INFO  | FileRunService | FileRun 51 submitted for approval
+2026-12-24 14:24:54.996 | INFO  | PickupWorker | Schedule check finished in 5362 ms
+2026-12-24 14:25:55.000 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:25:55.104 | INFO  | PickupWorker | Schedule check finished in 105 ms
+2026-12-24 14:26:55.122 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:26:55.210 | INFO  | PickupWorker | Schedule check finished in 88 ms
+2026-12-24 14:27:55.204 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:27:55.282 | INFO  | PickupWorker | Schedule check finished in 77 ms
+2026-12-24 14:28:55.290 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:28:55.366 | INFO  | PickupWorker | Schedule check finished in 75 ms
+2026-12-24 14:29:55.364 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:29:55.426 | INFO  | PickupWorker | Schedule check finished in 63 ms
+2026-12-24 14:30:55.421 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:30:55.480 | INFO  | PickupWorker | Schedule check finished in 59 ms
+2026-12-24 14:31:55.487 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:31:55.563 | INFO  | PickupWorker | Schedule check finished in 79 ms
+2026-12-24 14:32:55.567 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:32:55.610 | INFO  | PickupWorker | Schedule check finished in 35 ms
+2026-12-24 14:33:55.611 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:33:55.739 | INFO  | PickupWorker | Schedule check finished in 134 ms
+2026-12-24 14:34:55.737 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:34:55.821 | INFO  | PickupWorker | Schedule check finished in 78 ms
+2026-12-24 14:35:55.857 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:35:55.924 | INFO  | PickupWorker | Schedule check finished in 82 ms
+2026-12-24 14:36:55.938 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:36:56.012 | INFO  | PickupService | Pickup schedule due for package 15 (PP 1.0) - running
+2026-12-24 14:36:56.112 | INFO  | PickupWorker | Schedule check finished in 174 ms
+2026-12-24 14:37:56.120 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:37:56.195 | INFO  | PickupWorker | Schedule check finished in 77 ms
+2026-12-24 14:38:56.233 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:38:56.286 | INFO  | PickupService | Pickup schedule due for package 15 (PP 1.0) - running
+2026-12-24 14:38:56.979 | INFO  | CensusProcessingService | Processing 'PP-12232026.xlsx' | PackageId=15 | Rules loaded=1
+2026-12-24 14:38:57.510 | INFO  | CensusProcessingService | Source columns: Employment SSN, Last Name, First Name, Middle Name, Address1, Address2, City, State (Label), Zip, Country, DOB, Gender, Home Phone, Email Address, Employee Status, Employment Status Effective Date, Hire Date, Rehire Date, Termination Date, Salary, Employee ID, Job Description, Job Code, Department ID, Pay Group, Termination Reason, Employment Type, Business Unit (Label), Salary Mode
+2026-12-24 14:38:57.709 | INFO  | CensusProcessingService | Result: Total=1499 Scrubbed=1498 ErrorRows=1 ErrorEvents=2 Warnings=0
+2026-12-24 14:38:57.951 | INFO  | FileRunService | FileRun 52 saved — 1499 records, 2 errors, 0 warnings
+2026-12-24 14:38:57.978 | INFO  | FileRunService | FileRun 52 submitted for approval
+2026-12-24 14:38:58.868 | INFO  | CensusProcessingService | Processing 'PP-12242026.xlsx' | PackageId=15 | Rules loaded=1
+2026-12-24 14:38:59.427 | INFO  | CensusProcessingService | Source columns: Employment SSN, Last Name, First Name, Middle Name, Address1, Address2, City, State (Label), Zip, Country, DOB, Gender, Home Phone, Email Address, Employee Status, Employment Status Effective Date, Hire Date, Rehire Date, Termination Date, Salary, Employee ID, Job Description, Job Code, Department ID, Pay Group, Termination Reason, Employment Type, Business Unit (Label), Salary Mode
+2026-12-24 14:38:59.605 | INFO  | CensusProcessingService | Result: Total=1498 Scrubbed=1498 ErrorRows=0 ErrorEvents=0 Warnings=0
+2026-12-24 14:38:59.763 | INFO  | FileRunService | FileRun 53 saved — 1498 records, 0 errors, 0 warnings
+2026-12-24 14:38:59.780 | INFO  | FileRunService | FileRun 53 submitted for approval
+2026-12-24 14:38:59.802 | INFO  | FileRunService | FileRun 53 approved by System (auto-approved)
+2026-12-24 14:38:59.929 | INFO  | FileRunService | FileRun 53 marked as Delivered
+2026-12-24 14:38:59.942 | INFO  | AutoApprovalService | FileRun 53 auto-approved (delivered: True)
+2026-12-24 14:38:59.979 | INFO  | PickupWorker | Schedule check finished in 3776 ms
+2026-12-24 14:39:59.973 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:40:00.075 | INFO  | PickupWorker | Schedule check finished in 103 ms
+2026-12-24 14:41:00.091 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:41:00.149 | INFO  | PickupWorker | Schedule check finished in 57 ms
+2026-12-24 14:42:00.148 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:42:00.263 | INFO  | PickupWorker | Schedule check finished in 122 ms
+2026-12-24 14:43:00.292 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:43:00.367 | INFO  | PickupWorker | Schedule check finished in 90 ms
+2026-12-24 14:47:21.289 | INFO  | PickupWorker | CDIM Pickup Service started (checks the Pickup Schedule every minute)
+2026-12-24 14:47:21.364 | INFO  | Lifetime | Application started. Press Ctrl+C to shut down.
+2026-12-24 14:47:21.388 | INFO  | Lifetime | Hosting environment: Production
+2026-12-24 14:47:21.394 | INFO  | Lifetime | Content root path: E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Worker
+2026-12-24 14:47:31.359 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:47:32.431 | INFO  | PickupWorker | Schedule check finished in 1071 ms
+2026-12-24 14:48:32.446 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:48:32.656 | INFO  | PickupWorker | Schedule check finished in 214 ms
+2026-12-24 14:49:32.673 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:49:32.812 | INFO  | PickupWorker | Schedule check finished in 126 ms
+2026-12-24 14:50:32.815 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:50:32.886 | INFO  | PickupWorker | Schedule check finished in 71 ms
+2026-12-24 14:51:32.886 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:51:32.998 | INFO  | PickupWorker | Schedule check finished in 112 ms
+2026-12-24 14:52:32.995 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:52:33.506 | INFO  | PickupWorker | Schedule check finished in 463 ms
+2026-12-24 14:53:33.522 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:53:33.829 | INFO  | PickupWorker | Schedule check finished in 294 ms
+2026-12-24 14:54:33.839 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:54:33.900 | INFO  | PickupWorker | Schedule check finished in 60 ms
+2026-12-24 14:55:33.933 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:55:34.035 | INFO  | PickupWorker | Schedule check finished in 83 ms
+2026-12-24 14:56:34.052 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:56:34.223 | INFO  | PickupWorker | Schedule check finished in 167 ms
+2026-12-24 14:57:34.231 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:57:34.387 | INFO  | PickupWorker | Schedule check finished in 152 ms
+2026-12-24 14:58:34.416 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:58:35.749 | INFO  | PickupWorker | Schedule check finished in 1083 ms
+2026-12-24 14:59:35.753 | INFO  | PickupWorker | Schedule check started
+2026-12-24 14:59:35.921 | INFO  | PickupWorker | Schedule check finished in 139 ms
+2026-12-24 15:00:35.932 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:00:36.271 | INFO  | PickupWorker | Schedule check finished in 322 ms
+2026-12-24 15:01:36.288 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:01:36.656 | INFO  | PickupWorker | Schedule check finished in 363 ms
+2026-12-24 15:02:36.673 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:02:36.754 | INFO  | PickupWorker | Schedule check finished in 81 ms
+2026-12-24 15:03:36.756 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:03:36.835 | INFO  | PickupWorker | Schedule check finished in 76 ms
+2026-12-24 15:04:36.852 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:04:36.986 | INFO  | PickupWorker | Schedule check finished in 128 ms
+2026-12-24 15:05:36.995 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:05:37.171 | INFO  | PickupWorker | Schedule check finished in 100 ms
+2026-12-24 15:06:37.184 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:06:37.307 | INFO  | PickupWorker | Schedule check finished in 110 ms
+2026-12-24 15:07:37.354 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:07:38.304 | INFO  | PickupWorker | Schedule check finished in 923 ms
+2026-12-24 15:08:38.308 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:08:38.376 | INFO  | PickupWorker | Schedule check finished in 67 ms
+2026-12-24 15:09:38.502 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:09:38.742 | INFO  | PickupWorker | Schedule check finished in 301 ms
+2026-12-24 15:10:38.759 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:10:38.889 | INFO  | PickupWorker | Schedule check finished in 86 ms
+2026-12-24 15:11:38.903 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:11:39.004 | INFO  | PickupWorker | Schedule check finished in 92 ms
+2026-12-24 15:12:39.007 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:12:39.094 | INFO  | PickupWorker | Schedule check finished in 71 ms
+2026-12-24 15:13:39.109 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:13:39.270 | INFO  | PickupWorker | Schedule check finished in 149 ms
+2026-12-24 15:14:39.281 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:14:39.405 | INFO  | PickupWorker | Schedule check finished in 121 ms
+2026-12-24 15:15:39.465 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:15:40.027 | INFO  | PickupWorker | Schedule check finished in 581 ms
+2026-12-24 15:16:40.039 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:16:40.187 | INFO  | PickupWorker | Schedule check finished in 135 ms
+2026-12-24 15:17:40.195 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:17:40.637 | INFO  | PickupWorker | Schedule check finished in 435 ms
+2026-12-24 15:18:40.644 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:18:40.755 | INFO  | PickupWorker | Schedule check finished in 97 ms
+2026-12-24 15:19:40.766 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:19:40.822 | INFO  | PickupWorker | Schedule check finished in 49 ms
+2026-12-24 15:20:40.831 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:20:40.954 | INFO  | PickupWorker | Schedule check finished in 95 ms
+2026-12-24 15:21:40.968 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:21:41.284 | INFO  | PickupWorker | Schedule check finished in 192 ms
+2026-12-24 15:22:41.289 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:22:41.427 | INFO  | PickupWorker | Schedule check finished in 135 ms
+2026-12-24 15:23:41.456 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:23:41.777 | INFO  | PickupWorker | Schedule check finished in 322 ms
+2026-12-24 15:24:41.906 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:24:42.630 | INFO  | PickupWorker | Schedule check finished in 829 ms
+2026-12-24 15:25:42.637 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:25:42.724 | INFO  | PickupWorker | Schedule check finished in 78 ms
+2026-12-24 15:26:42.741 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:26:42.897 | INFO  | PickupWorker | Schedule check finished in 154 ms
+2026-12-24 15:27:42.905 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:27:43.041 | INFO  | PickupWorker | Schedule check finished in 128 ms
+2026-12-24 15:28:43.048 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:28:43.178 | INFO  | PickupWorker | Schedule check finished in 127 ms
+2026-12-24 15:29:43.221 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:29:43.409 | INFO  | PickupWorker | Schedule check finished in 216 ms
+2026-12-24 15:30:43.419 | INFO  | PickupWorker | Schedule check started
+2026-12-24 15:30:43.500 | INFO  | PickupWorker | Schedule check finished in 80 ms
+2026-12-24 15:30:51.412 | INFO  | PickupWorker | CDIM Pickup Service started (checks the Pickup Schedule every minute)
+2026-12-24 15:30:51.484 | INFO  | Lifetime | Application started. Press Ctrl+C to shut down.
+2026-12-24 15:30:51.493 | INFO  | Lifetime | Hosting environment: Production
+2026-12-24 15:30:51.500 | INFO  | Lifetime | Content root path: E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Worker
+2026-12-24 16:03:35.644 | INFO  | PickupWorker | CDIM Pickup Service started (checks the Pickup Schedule every minute)
+2026-12-24 16:03:35.715 | INFO  | Lifetime | Application started. Press Ctrl+C to shut down.
+2026-12-24 16:03:35.719 | INFO  | Lifetime | Hosting environment: Production
+2026-12-24 16:03:35.721 | INFO  | Lifetime | Content root path: E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Worker
+2026-12-24 16:03:45.929 | INFO  | PickupWorker | Schedule check started
+2026-12-24 16:03:55.018 | INFO  | PickupService | Pickup schedule due for package 15 (PP 1.0) - running
+2026-12-24 16:04:05.275 | INFO  | CensusProcessingService | Processing 'PP-12192026.xlsx' | PackageId=15 | Rules loaded=1
+2026-12-24 16:04:07.160 | INFO  | CensusProcessingService | Source columns: Employment SSN, Last Name, First Name, Middle Name, Address1, Address2, City, State (Label), Zip, Country, DOB, Gender, Home Phone, Email Address, Employee Status, Employment Status Effective Date, Hire Date, Rehire Date, Termination Date, Salary, Employee ID, Job Description, Job Code, Department ID, Pay Group, Termination Reason, Employment Type, Business Unit (Label), Salary Mode
+2026-12-24 16:04:07.951 | INFO  | CensusProcessingService | Result: Total=1498 Scrubbed=1498 ErrorRows=0 ErrorEvents=0 Warnings=0
+2026-12-24 16:04:07.959 | INFO  | CensusProcessingService | Output format for package 15: setting 'Excel', file name 'Census-PP-{MMddyyyy}_ToBeLoaded.xlsx', writing Excel
+2026-12-24 16:04:11.073 | INFO  | FileRunService | FileRun 57 saved — 1498 records, 0 errors, 0 warnings
+2026-12-24 16:04:11.182 | INFO  | FileRunService | FileRun 57 submitted for approval
+2026-12-24 16:04:11.316 | INFO  | FileRunService | FileRun 57 approved by System (auto-approved)
+2026-12-24 16:04:11.562 | INFO  | FileRunService | FileRun 57 marked as Delivered
+2026-12-24 16:04:11.590 | INFO  | AutoApprovalService | FileRun 57 auto-approved (delivered: True)
+2026-12-24 16:04:13.102 | INFO  | CensusProcessingService | Processing 'PP-12202026.xlsx' | PackageId=15 | Rules loaded=1
+2026-12-24 16:04:14.903 | INFO  | CensusProcessingService | Source columns: Employment SSN, Last Name, First Name, Middle Name, Address1, Address2, City, State (Label), Zip, Country, DOB, Gender, Home Phone, Email Address, Employee Status, Employment Status Effective Date, Hire Date, Rehire Date, Termination Date, Salary, Employee ID, Job Description, Job Code, Department ID, Pay Group, Termination Reason, Employment Type, Business Unit (Label), Salary Mode
+2026-12-24 16:04:15.749 | INFO  | CensusProcessingService | Result: Total=1499 Scrubbed=1497 ErrorRows=2 ErrorEvents=4 Warnings=0
+2026-12-24 16:04:15.767 | INFO  | CensusProcessingService | Output format for package 15: setting 'Excel', file name 'Census-PP-{MMddyyyy}_ToBeLoaded.xlsx', writing Excel
+2026-12-24 16:04:16.536 | INFO  | FileRunService | FileRun 58 saved — 1499 records, 4 errors, 0 warnings
+2026-12-24 16:04:16.557 | INFO  | FileRunService | FileRun 58 submitted for approval
+2026-12-24 16:04:16.637 | INFO  | PickupWorker | Schedule check finished in 30764 ms
+2026-12-24 16:05:16.698 | INFO  | PickupWorker | Schedule check started
+2026-12-24 16:05:16.966 | INFO  | PickupService | Pickup schedule due for package 15 (PP 1.0) - running
+2026-12-24 16:05:18.480 | INFO  | PickupWorker | Schedule check finished in 1792 ms
+2026-12-24 16:06:18.499 | INFO  | PickupWorker | Schedule check started
+2026-12-24 16:06:18.591 | INFO  | PickupWorker | Schedule check finished in 91 ms
+2026-12-24 16:07:19.351 | INFO  | PickupWorker | Schedule check started
+2026-12-24 16:07:19.503 | INFO  | PickupWorker | Schedule check finished in 153 ms
+2026-12-24 16:08:19.523 | INFO  | PickupWorker | Schedule check started
+2026-12-24 16:08:19.621 | INFO  | PickupWorker | Schedule check finished in 101 ms
+2026-12-24 16:09:19.630 | INFO  | PickupWorker | Schedule check started
+2026-12-24 16:09:19.745 | INFO  | PickupWorker | Schedule check finished in 114 ms
+2026-12-24 16:10:19.775 | INFO  | PickupWorker | Schedule check started
+2026-12-24 16:10:19.862 | INFO  | PickupWorker | Schedule check finished in 84 ms
+2026-12-24 16:11:19.873 | INFO  | PickupWorker | Schedule check started
+2026-12-24 16:11:19.964 | INFO  | PickupWorker | Schedule check finished in 92 ms
+2026-12-24 16:12:19.991 | INFO  | PickupWorker | Schedule check started
+2026-12-24 16:12:20.061 | INFO  | PickupWorker | Schedule check finished in 73 ms
+2026-12-24 16:39:19.215 | INFO  | PickupWorker | CDIM Pickup Service started (checks the Pickup Schedule every minute)
+2026-12-24 16:39:19.286 | INFO  | Lifetime | Application started. Press Ctrl+C to shut down.
+2026-12-24 16:39:19.290 | INFO  | Lifetime | Hosting environment: Production
+2026-12-24 16:39:19.292 | INFO  | Lifetime | Content root path: E:\CMOAxis\Project\CDM Scrubbing tool\Solution\src\CDIM.Worker
+2026-12-24 16:39:30.237 | INFO  | PickupWorker | Schedule check started
+2026-12-24 16:39:37.500 | INFO  | PickupWorker | Schedule check finished in 7705 ms
